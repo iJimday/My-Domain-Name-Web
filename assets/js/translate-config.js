@@ -7,8 +7,8 @@ translate.setAutoDiscriminateLocalLanguage(); //设置用户第一次用时，�
 translate.visual.webPageLoadTranslateBeforeHiddenText(); //自动隐藏页面文字，避免先显示原文的缺陷
 translate.nomenclature.append('chinese_simplified', 'english', `
 	小趴菜=Little Pacai
-	小趴菜 - 小戴米铺=Little Pacai - Jimday's Domains
-	小戴米铺=Jimday's Domains
+	小趴菜 - 小戴米铺=Little Pacai - JimDay's Domains
+	小戴米铺=JimDay's Domains
 	精选好域名，价格透明；=Premium domains, transparent pricing. 
 	支持担保交易与快速过户=Support escrow transactions and fast transfers.
 	请联系我：=Contact me: 
@@ -45,9 +45,9 @@ translate.nomenclature.append('chinese_simplified', 'english', `
 	联系我们，告知想购买的域名。您可以附上预算或出价。确认价格后，可选择站内 Push、转移码 (Auth Code) 或第三方平台/担保交易。=and let us know which domain you're interested in. You can provide your budget or make an offer. After confirming the price, you can choose direct push transfer, transfer code (Auth Code), or third-party platform/escrow service.
 	站内 Push (同注册商) 通常几分钟完成。转移码转入其他注册商通常需 5-7 天，取决于目标注册商的处理速度。=Direct push transfer (same registrar) typically completes in minutes. Transfer via Auth Code to another registrar usually takes 5-7 days, depending on the receiving registrar's processing time.
 	妥的。优先采用第三方平台/担保交易 (阿里云 等) 确保安全。支持支付宝、微信或平台指定支付方式。=Absolutely. We prioritize using third-party platforms and escrow services (Aliyun etc.) to ensure safety. We support Alipay, WeChat, and platform-specific payment methods.
-	阿戴主页=Jimday.cn
+	阿戴主页=JimDay.cn
 	小趴菜米市=Little Pacai Domains Shop
-	阿戴米市=Jimday's Domains Shop
+	阿戴米市=JimDay's Domains Shop
 	米铺=Domains
 `); //自定义翻译术语
 translate.ignore.text.push('中文'); //翻译时忽略指定的文字不翻译

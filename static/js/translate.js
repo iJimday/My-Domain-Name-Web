@@ -14,7 +14,7 @@ var translate = {
 	 * 格式：major.minor.patch.date
 	 */
 	// AUTO_VERSION_START
-	version: '4.0.3.20260402',
+	version: '4.0.5.20260520',
 	
 	/*js translate.config start*/
 	/*
@@ -129,6 +129,11 @@ var translate = {
 				appendParams: {},
 				// 网络请求自定义附加参数-追加 header 请求头参数， https://translate.zvo.cn/471711.html  对应的数据 translate.request.appendHeaders
 				appendHeaders: {},
+				// translate.json 的 SSE 流式响应能力，默认关闭。开启后只影响翻译接口请求，并且会在不支持时自动降级回原 JSON 请求。
+				sse:{
+					// 对应的数据 translate.request.sse.use
+					use:false
+				},
 				// 翻译排队执行  https://translate.zvo.cn/479742.html  对应的数据 translate.waitingExecute.use
 				waitingExecute: true,
 			};
@@ -204,6 +209,7 @@ var translate = {
 			data.request.listener.minIntervalTime = translate.request.listener.minIntervalTime;
 			data.request.appendParams = translate.request.appendParams;
 			data.request.appendHeaders = translate.request.appendHeaders;
+			data.request.sse.use = translate.request.sse.use;
 			data.request.waitingExecute = translate.waitingExecute.use;
 			data.element.tagAttribute = translate.element.tagAttribute;
 			data.progress.api.use = translate.progress.api.use;
@@ -235,6 +241,7 @@ var translate = {
 			var request = (typeof(data.request) === 'object' && data.request !== null) ? data.request : {};
 			var requestApi = (typeof(request.api) === 'object' && request.api !== null) ? request.api : {};
 			var requestListener = (typeof(request.listener) === 'object' && request.listener !== null) ? request.listener : {};
+			var requestSse = (typeof(request.sse) === 'object' && request.sse !== null) ? request.sse : {};
 			var element = (typeof(data.element) === 'object' && data.element !== null) ? data.element : {};
 			var progress = (typeof(data.progress) === 'object' && data.progress !== null) ? data.progress : {};
 			var progressApi = (typeof(progress.api) === 'object' && progress.api !== null) ? progress.api : {};
@@ -348,6 +355,9 @@ var translate = {
 			}
 			if(typeof(request.appendHeaders) === 'object'){
 				translate.request.appendHeaders = request.appendHeaders;
+			}
+			if(typeof(requestSse.use) === 'boolean'){
+				translate.request.sse.use = requestSse.use;
 			}
 			if(typeof(request.waitingExecute) === 'boolean'){
 				translate.waitingExecute.use = request.waitingExecute;
@@ -4217,6 +4227,197 @@ var translate = {
 				//text:JSON.stringify(translateTextArray[lang])
 				text:encodeURIComponent(JSON.stringify(translateTextArray[lang]))
 			};
+			let requestLang = lang;
+			let requestTo = translate.to;
+			// 记录当前这一次 translate.json 请求中已经通过 SSE 提前渲染过的原始 text 下标。
+			// done 事件仍然会返回完整结果，这里用于跳过已渲染下标，避免同一段 DOM 被重复替换。
+			let sseRenderedIndexMap = {};
+			let isTranslateNodeQueueAvailable = function(){
+				if(typeof(translate.nodeQueue[uuid]) == 'undefined'){
+					translate.log('提示：你很可能多次引入了 translate.js 所以造成了翻译本身的数据错乱，这只是个提示，它还是会给你正常翻译的，但是你最好不要重复引入太多次 translate.js ，正常情况下只需要引入一次 translate.js 就可以了。太多的话很可能会导致你页面卡顿');
+					return false;
+				}
+				return true;
+			};
+			let buildSseEventResponseData = function(requestData){
+				var responseData = {};
+				responseData.from = requestLang;
+				responseData.to = requestTo;
+				if(typeof(requestData) == 'object' && requestData != null){
+					if(typeof(requestData.from) != 'undefined' && requestData.from != null){
+						responseData.from = requestData.from;
+					}
+					if(typeof(requestData.to) != 'undefined' && requestData.to != null){
+						responseData.to = requestData.to;
+					}
+				}
+				return responseData;
+			};
+			let isSameTranslateRenderNode = function(leftNodeData, rightNodeData){
+				if(typeof(leftNodeData) != 'object' || leftNodeData == null || typeof(rightNodeData) != 'object' || rightNodeData == null){
+					return false;
+				}
+				if(typeof(leftNodeData.node) == 'undefined' || leftNodeData.node == null || typeof(rightNodeData.node) == 'undefined' || rightNodeData.node == null){
+					return false;
+				}
+				var leftAttribute = typeof(leftNodeData.attribute) == 'string' ? leftNodeData.attribute : '';
+				var rightAttribute = typeof(rightNodeData.attribute) == 'string' ? rightNodeData.attribute : '';
+				if(leftAttribute != rightAttribute){
+					return false;
+				}
+				if(typeof(leftNodeData.node.isSameNode) == 'function'){
+					return leftNodeData.node.isSameNode(rightNodeData.node);
+				}
+				return leftNodeData.node === rightNodeData.node;
+			};
+			let canRenderSseItemNow = function(renderLang, itemIndex, currentIndexMap, isSsePartial){
+				if(isSsePartial !== true){
+					return true;
+				}
+				if(typeof(translateHashArray[renderLang]) == 'undefined' || typeof(translateHashArray[renderLang][itemIndex]) == 'undefined'){
+					return false;
+				}
+				var hash = translateHashArray[renderLang][itemIndex];
+				if(typeof(translate.nodeQueue[uuid]['list']) == 'undefined' || typeof(translate.nodeQueue[uuid]['list'][renderLang]) == 'undefined' || typeof(translate.nodeQueue[uuid]['list'][renderLang][hash]) == 'undefined'){
+					return false;
+				}
+				var queueItem = translate.nodeQueue[uuid]['list'][renderLang][hash];
+				if(typeof(queueItem.nodes) == 'undefined' || queueItem.nodes == null){
+					return false;
+				}
+
+				// SSE 的 batch/item 会比 done 更早渲染。若同一个 DOM 节点里还有未返回的文本，
+				// 提前替换其中一段可能破坏后续长文本匹配；这种情况交给 done 统一兜底渲染。
+				for(var otherIndex = 0; otherIndex < translateHashArray[renderLang].length; otherIndex++){
+					if(otherIndex == itemIndex || currentIndexMap[otherIndex] === 1 || sseRenderedIndexMap[otherIndex] === 1){
+						continue;
+					}
+					var otherHash = translateHashArray[renderLang][otherIndex];
+					if(typeof(translate.nodeQueue[uuid]['list'][renderLang][otherHash]) == 'undefined' || typeof(translate.nodeQueue[uuid]['list'][renderLang][otherHash].nodes) == 'undefined'){
+						continue;
+					}
+					var otherNodes = translate.nodeQueue[uuid]['list'][renderLang][otherHash].nodes;
+					for(var nodeIndex = 0; nodeIndex < queueItem.nodes.length; nodeIndex++){
+						for(var otherNodeIndex = 0; otherNodeIndex < otherNodes.length; otherNodeIndex++){
+							if(isSameTranslateRenderNode(queueItem.nodes[nodeIndex], otherNodes[otherNodeIndex])){
+								return false;
+							}
+						}
+					}
+				}
+				return true;
+			};
+			let renderTranslateResultItems = function(responseData, requestData, items, isSsePartial){
+				if(!isTranslateNodeQueueAvailable()){
+					return 0;
+				}
+				if(typeof(responseData) != 'object' || responseData == null){
+					responseData = {};
+				}
+				var renderLang = requestLang;
+				var renderTo = requestTo;
+				if(typeof(responseData.from) != 'undefined' && responseData.from != null){
+					renderLang = responseData.from;
+				}else if(typeof(requestData) == 'object' && requestData != null && typeof(requestData.from) != 'undefined' && requestData.from != null){
+					renderLang = requestData.from;
+				}
+				if(typeof(responseData.to) != 'undefined' && responseData.to != null){
+					renderTo = responseData.to;
+				}else if(typeof(requestData) == 'object' && requestData != null && typeof(requestData.to) != 'undefined' && requestData.to != null){
+					renderTo = requestData.to;
+				}
+				if(typeof(translateHashArray[renderLang]) == 'undefined'){
+					translate.log('WARNING : translateHashArray['+renderLang+'] is undefined');
+					return 0;
+				}
+
+				var renderItems = [];
+				var currentIndexMap = {};
+				if(typeof(items) == 'object' && items != null && typeof(items.length) == 'number'){
+					for(var itemIndex = 0; itemIndex < items.length; itemIndex++){
+						if(typeof(items[itemIndex]) != 'object' || items[itemIndex] == null){
+							continue;
+						}
+						var originalIndex = parseInt(items[itemIndex].index, 10);
+						if(isNaN(originalIndex) || originalIndex < 0){
+							continue;
+						}
+						renderItems.push({
+							index:originalIndex,
+							text:items[itemIndex].text
+						});
+						currentIndexMap[originalIndex] = 1;
+					}
+				}else{
+					for(var fullIndex = 0; fullIndex < translateHashArray[renderLang].length; fullIndex++){
+						renderItems.push({
+							index:fullIndex,
+							text:typeof(responseData.text) == 'object' && responseData.text != null ? responseData.text[fullIndex] : null
+						});
+						currentIndexMap[fullIndex] = 1;
+					}
+				}
+
+				let task = new translate.renderTask();
+				var renderNumber = 0;
+				for(var renderItemIndex = 0; renderItemIndex < renderItems.length; renderItemIndex++){
+					var i = renderItems[renderItemIndex].index;
+					if(sseRenderedIndexMap[i] === 1){
+						continue;
+					}
+					if(!canRenderSseItemNow(renderLang, i, currentIndexMap, isSsePartial)){
+						continue;
+					}
+
+					//翻译前的语种，如 english
+					var lang = renderLang;
+					//翻译后的内容
+					var text = renderItems[renderItemIndex].text;
+					//如果 text 为 null，说明服务端为了保持结果数组下标对齐填充了空结果，这种结果不能渲染。
+					if(text == null){
+						continue;
+					}
+
+					// 保留原有保护逻辑：如果译文完整包含原文，认为翻译结果不可信，回退显示原始文本。
+					// SSE 的 batch/item 与 done 都必须走同一判断，避免两种返回方式展示不一致。
+					if(typeof(text) == 'string' && typeof(translateTextArray[renderLang]) != 'undefined' && typeof(translateTextArray[renderLang][i]) == 'string' && text.toLowerCase().indexOf(translateTextArray[renderLang][i].toLowerCase()) > -1){
+						text = translateTextArray[renderLang][i];
+					}
+
+					//翻译前的 hash 对应下标，SSE 事件中的 index 永远对应原始 text 数组下标。
+					var hash = translateHashArray[renderLang][i];
+					if(typeof(hash) == 'undefined' || typeof(translate.nodeQueue[uuid]['list'][lang]) == 'undefined' || typeof(translate.nodeQueue[uuid]['list'][lang][hash]) == 'undefined'){
+						continue;
+					}
+					var cacheHash = translate.nodeQueue[uuid]['list'][lang][hash]['cacheHash'];
+
+					//取原始的词，还未经过翻译的、需要进行翻译的词。
+					var originalWord = '';
+					try{
+						originalWord = translate.nodeQueue[uuid]['list'][lang][hash]['original'];
+					}catch(e){
+						translate.log('uuid:'+uuid+', originalWord:'+originalWord+', lang:'+lang+', hash:'+hash+', text:'+text+', queue:'+translate.nodeQueue[uuid]);
+						translate.log(e);
+						continue;
+					}
+
+					for(var node_index = 0; node_index < translate.nodeQueue[uuid]['list'][lang][hash]['nodes'].length; node_index++){
+						task.add(translate.nodeQueue[uuid]['list'][lang][hash]['nodes'][node_index]['node'], originalWord, translate.nodeQueue[uuid]['list'][lang][hash]['nodes'][node_index]['beforeText']+text+translate.nodeQueue[uuid]['list'][lang][hash]['nodes'][node_index]['afterText'], translate.nodeQueue[uuid]['list'][lang][hash]['nodes'][node_index]['attribute']);
+					}
+
+					//将翻译结果写入浏览器缓存；SSE 提前渲染和 done 兜底渲染共用同一缓存规则。
+					translate.storage.set('hash_'+renderTo+'_'+cacheHash,text);
+					if(translate.offline.fullExtract.isUse){
+						translate.offline.fullExtract.set(hash, originalWord, renderTo, text);
+					}
+					sseRenderedIndexMap[i] = 1;
+					renderNumber++;
+				}
+				if(renderNumber > 0){
+					task.execute(); //执行渲染任务
+				}
+				return renderNumber;
+			};
 			translate.request.post(url, data, function(responseData, requestData){
 				//console.log(data); 
 				//console.log(translateTextArray[data.from]);
@@ -4254,80 +4455,19 @@ var translate = {
 					return;
 				}
 				
-				if(typeof(translate.nodeQueue[uuid]) == 'undefined'){
-					translate.log('提示：你很可能多次引入了 translate.js 所以造成了翻译本身的数据错乱，这只是个提示，它还是会给你正常翻译的，但是你最好不要重复引入太多次 translate.js ，正常情况下只需要引入一次 translate.js 就可以了。太多的话很可能会导致你页面卡顿');
+				if(!isTranslateNodeQueueAvailable()){
 					return;
 				}
-
-				//console.log('-----待翻译3：----');
-				//console.log(translate.nodeQueue);
-				
-				//console.log('response:'+uuid);
-				let task = new translate.renderTask();
-				//遍历 translateHashArray
-				for(var i=0; i<translateHashArray[responseData.from].length; i++){
-					//翻译前的语种，如 english
-					var lang = responseData.from;	
-					//翻译后的内容
-					var text = responseData.text[i];	
-					//如果text为null，那么这个可能是一次翻译字数太多，为了保持数组长度，拼上的null
-					if(text == null){
-						continue;
-					}
-
-					// v3.0.3 添加，避免像是 JavaScript 被错误翻译为 “JavaScript的” ，然后出现了多个句子中都出现了Javascript时，会出现翻译后文本重复的问题
-					// 这里就是验证一下，翻译后的文本，是否会完全包含翻以前的文本，如果包含了，那么强制将翻译后的文本赋予翻译前的原始文本（也就是不被翻译）
-					if(text.toLowerCase().indexOf(translateTextArray[responseData.from][i].toLowerCase()) > -1){
-						//发现了，那么强制赋予翻以前内容
-						text = translateTextArray[responseData.from][i];
-					}
-
-
-					//翻译前的hash对应下标
-					var hash = translateHashArray[responseData.from][i];	
-					var cacheHash = translate.nodeQueue[uuid]['list'][lang][hash]['cacheHash'];
-
-
-					
-					//取原始的词，还未经过翻译的，需要进行翻译的词
-					var originalWord = '';
-					try{
-						originalWord = translate.nodeQueue[uuid]['list'][lang][hash]['original'];
-						//console.log('bef:'+translate.nodeQueue[uuid]['list'][lang][hash]['beforeText']);
-					}catch(e){
-						translate.log('uuid:'+uuid+', originalWord:'+originalWord+', lang:'+lang+', hash:'+hash+', text:'+text+', queue:'+translate.nodeQueue[uuid]);
-						translate.log(e);
-						continue;
-					}
-					
-					//for(var index = 0; index < translate.nodeQueue[lang][hash].length; index++){
-					for(var node_index = 0; node_index < translate.nodeQueue[uuid]['list'][lang][hash]['nodes'].length; node_index++){
-						//translate.nodeQueue[lang][hash]['nodes'][node_index].nodeValue = translate.nodeQueue[lang][hash]['nodes'][node_index].nodeValue.replace(new RegExp(originalWord,'g'), text);
-						//加入任务
-						task.add(translate.nodeQueue[uuid]['list'][lang][hash]['nodes'][node_index]['node'], originalWord, translate.nodeQueue[uuid]['list'][lang][hash]['nodes'][node_index]['beforeText']+text+translate.nodeQueue[uuid]['list'][lang][hash]['nodes'][node_index]['afterText'], translate.nodeQueue[uuid]['list'][lang][hash]['nodes'][node_index]['attribute']);
-					}
-					//}
-					/*
-					for(var index = 0; index < translate.nodeQueue[data.from][hash].length; index++){
-						translate.nodeQueue[data.from][hash][index].nodeValue = text;
-					}
-					*/
-					
-					//将翻译结果以 key：hash  value翻译结果的形式缓存
-					translate.storage.set('hash_'+responseData.to+'_'+cacheHash,text);
-					//如果离线翻译启用了全部提取，那么还要存入离线翻译指定存储
-					if(translate.offline.fullExtract.isUse){
-						translate.offline.fullExtract.set(hash, originalWord, responseData.to, text);
-					}
-				}
-				task.execute(); //执行渲染任务
+				renderTranslateResultItems(responseData, requestData, null, false);
 				//translate.temp_executeFinishNumber++; //记录执行完的次数
 
-				translate.translateRequest[uuid][lang].result = 1;
-				translate.translateRequest[uuid][lang].executeFinish = 1; //1是执行完毕
-				translate.translateRequest[uuid][lang].stoptime = Math.floor(Date.now() / 1000);
+				var finishLang = typeof(responseData.from) != 'undefined' && responseData.from != null ? responseData.from : requestData.from;
+				var finishTo = typeof(responseData.to) != 'undefined' && responseData.to != null ? responseData.to : requestData.to;
+				translate.translateRequest[uuid][finishLang].result = 1;
+				translate.translateRequest[uuid][finishLang].executeFinish = 1; //1是执行完毕
+				translate.translateRequest[uuid][finishLang].stoptime = Math.floor(Date.now() / 1000);
 				setTimeout(function(){
-					translate.waitingExecute.isAllExecuteFinish(uuid, responseData.from, responseData.to, 1, '');
+					translate.waitingExecute.isAllExecuteFinish(uuid, finishLang, finishTo, 1, '');
 				},5);
 			}, function(xhr){
 				translate.translateRequest[uuid][xhr.data.from].executeFinish = 1; //1是执行完毕
@@ -4344,6 +4484,21 @@ var translate = {
 					info = 'Network connection failed. url: '+xhr.requestURL;
 				}
 				translate.waitingExecute.isAllExecuteFinish(uuid, xhr.data.from, translate.to, 0, info);
+			}, {
+				onBatch:function(eventData, requestData){
+					if(typeof(eventData) != 'object' || eventData == null || typeof(eventData.items) != 'object' || eventData.items == null){
+						return;
+					}
+					// batch 是服务端已经确定的一批结果，按原始 text 下标提前渲染；不在这里标记请求完成。
+					renderTranslateResultItems(buildSseEventResponseData(requestData), requestData, eventData.items, true);
+				},
+				onItem:function(eventData, requestData){
+					if(typeof(eventData) != 'object' || eventData == null){
+						return;
+					}
+					// item 是服务端返回的单条 API 翻译结果，仍然只按原始 text 下标渲染当前条。
+					renderTranslateResultItems(buildSseEventResponseData(requestData), requestData, [eventData], true);
+				}
 			});
 			/*** 翻译end ***/
 		}
@@ -9070,6 +9225,244 @@ var translate = {
 			init:'init.json', //获取最新版本号，跟当前版本进行比对，用于提醒版本升级等使用
 
 		},
+		// translate.json 的 SSE 流式响应能力。默认关闭，开启后仍然保留 XHR JSON 降级路径。
+		sse:{
+			use:false,
+			/**
+			 * 所有 SSE 事件的统一旁路回调。
+			 * <p>当前步骤先建立协议读取能力，不在这里直接改 DOM 渲染主流程。后续接入渐进渲染时，
+			 * 可以在 translate.execute() 的翻译请求上下文中消费 batch/item。</p>
+			 */
+			onEvent:null,
+			onBatch:null,
+			onItem:null,
+			onDone:null,
+			onError:null,
+			start:function(){
+				translate.request.sse.use = true;
+			},
+			stop:function(){
+				translate.request.sse.use = false;
+			},
+			/**
+			 * 判断当前浏览器是否具备 POST SSE 所需的基础能力。
+			 * <p>EventSource 只适合 GET，不适合当前 translate.json 的 POST 表单请求；这里必须依赖
+			 * fetch + ReadableStream 主动读取 text/event-stream。</p>
+			 */
+			isSupport:function(){
+				return typeof(window) != 'undefined'
+					&& typeof(window.fetch) == 'function'
+					&& typeof(window.TextDecoder) == 'function'
+					&& typeof(Promise) == 'function';
+			},
+			/**
+			 * 解析一段完整的 SSE 事件文本块。
+			 *
+			 * @param block 不包含空行分隔符的 SSE 文本块
+			 * @return {name, data, dataText}
+			 */
+			parseEventBlock:function(block){
+				var eventName = 'message';
+				var dataLines = [];
+				var lines = block.split('\n');
+				for(var i = 0; i < lines.length; i++){
+					var line = lines[i];
+					if(line.length == 0 || line.indexOf(':') < 0){
+						continue;
+					}
+					var separatorIndex = line.indexOf(':');
+					var field = line.substring(0, separatorIndex);
+					var value = line.substring(separatorIndex+1);
+					if(value.indexOf(' ') == 0){
+						value = value.substring(1);
+					}
+					if(field == 'event'){
+						eventName = value;
+					}else if(field == 'data'){
+						dataLines.push(value);
+					}
+				}
+				var dataText = dataLines.join('\n');
+				var data = dataText;
+				if(dataText.length > 0){
+					try{
+						data = JSON.parse(dataText);
+					}catch(e){
+						// data 不一定必须是 JSON，解析失败时保留原始字符串，避免因为服务端扩展事件导致流被中断。
+						data = dataText;
+					}
+				}
+				return {
+					name:eventName,
+					data:data,
+					dataText:dataText
+				};
+			},
+			/**
+			 * 触发 SSE 事件旁路回调。
+			 * <p>这些回调不能影响主请求结果；回调异常只记录日志，不中断后续 done/error 处理。</p>
+			 */
+			triggerEvent:function(eventName, eventData, requestData, sseCallbacks){
+				try{
+					// 单次请求回调用于 translate.execute() 这种带有请求上下文的消费场景。
+					// 这里不复用全局 onBatch/onItem，避免多个翻译请求并发时互相覆盖回调状态。
+					if(typeof(sseCallbacks) == 'object' && sseCallbacks != null){
+						if(typeof(sseCallbacks.onEvent) == 'function'){
+							sseCallbacks.onEvent(eventName, eventData, requestData);
+						}
+						if(eventName == 'batch' && typeof(sseCallbacks.onBatch) == 'function'){
+							sseCallbacks.onBatch(eventData, requestData);
+						}else if(eventName == 'item' && typeof(sseCallbacks.onItem) == 'function'){
+							sseCallbacks.onItem(eventData, requestData);
+						}else if(eventName == 'done' && typeof(sseCallbacks.onDone) == 'function'){
+							sseCallbacks.onDone(eventData, requestData);
+						}else if(eventName == 'error' && typeof(sseCallbacks.onError) == 'function'){
+							sseCallbacks.onError(eventData, requestData);
+						}
+					}
+					if(typeof(translate.request.sse.onEvent) == 'function'){
+						translate.request.sse.onEvent(eventName, eventData, requestData);
+					}
+					if(eventName == 'batch' && typeof(translate.request.sse.onBatch) == 'function'){
+						translate.request.sse.onBatch(eventData, requestData);
+					}else if(eventName == 'item' && typeof(translate.request.sse.onItem) == 'function'){
+						translate.request.sse.onItem(eventData, requestData);
+					}else if(eventName == 'done' && typeof(translate.request.sse.onDone) == 'function'){
+						translate.request.sse.onDone(eventData, requestData);
+					}else if(eventName == 'error' && typeof(translate.request.sse.onError) == 'function'){
+						translate.request.sse.onError(eventData, requestData);
+					}
+				}catch(e){
+					translate.log('translate.request.sse event callback error: '+e.message);
+				}
+			},
+			/**
+			 * 使用 fetch + ReadableStream 发起 translate.json SSE POST 请求。
+			 * <p>返回 true 表示请求已经由 SSE 接管；如果浏览器不支持流式读取会返回 false，让调用方继续走 XHR。
+			 * 如果 fetch 在收到任何 SSE 事件前失败，会调用 fallbackFunc 降级到原 JSON 请求。</p>
+			 */
+			post:function(path, data, func, abnormalFunc, fallbackFunc, sseCallbacks){
+				if(!translate.request.sse.isSupport()){
+					return false;
+				}
+
+				var url = translate.request.getUrl(path);
+				var params = translate.request.buildPostParams(data, {stream:'1'});
+				var headers = translate.request.buildHeaders({
+					'content-type':'application/x-www-form-urlencoded',
+					'Accept':'text/event-stream'
+				});
+				var requestState = {
+					data:data,
+					requestURL:url,
+					status:0,
+					responseText:''
+				};
+				var hasEvent = false;
+				var finished = false;
+				var fallbacked = false;
+				var callFallback = function(){
+					if(fallbacked){
+						return;
+					}
+					fallbacked = true;
+					if(typeof(fallbackFunc) == 'function'){
+						fallbackFunc();
+					}
+				};
+				var callAbnormal = function(info){
+					if(typeof(abnormalFunc) == 'function'){
+						requestState.info = info;
+						abnormalFunc(requestState);
+					}
+				};
+
+				window.fetch(url, {
+					method:'POST',
+					headers:headers,
+					body:params
+				}).then(function(response){
+					requestState.status = response.status;
+					if(response.status != 200){
+						if(!hasEvent){
+							callFallback();
+							return null;
+						}
+						callAbnormal('HTTP response code : '+response.status+', url: '+url);
+						return null;
+					}
+					var contentType = '';
+					if(response.headers != null && typeof(response.headers.get) == 'function'){
+						contentType = response.headers.get('content-type') || '';
+					}
+					if(contentType.toLowerCase().indexOf('text/event-stream') < 0){
+						callFallback();
+						return null;
+					}
+					if(typeof(response.body) == 'undefined' || response.body == null || typeof(response.body.getReader) != 'function'){
+						callFallback();
+						return null;
+					}
+
+					var reader = response.body.getReader();
+					var decoder = new window.TextDecoder('utf-8');
+					var buffer = '';
+					var handleBlock = function(block){
+						if(block == null || block.length < 1){
+							return;
+						}
+						hasEvent = true;
+						var event = translate.request.sse.parseEventBlock(block);
+						translate.request.sse.triggerEvent(event.name, event.data, data, sseCallbacks);
+						if(event.name == 'done'){
+							finished = true;
+							func(event.data, data, requestState);
+						}else if(event.name == 'error'){
+							finished = true;
+							func(event.data, data, requestState);
+						}
+					};
+					var read = function(){
+						return reader.read().then(function(result){
+							if(result.done){
+								buffer = buffer + decoder.decode();
+								buffer = buffer.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+								if(buffer.length > 0){
+									handleBlock(buffer);
+									buffer = '';
+								}
+								if(!finished){
+									if(!hasEvent){
+										callFallback();
+									}else{
+										callAbnormal('SSE connection finished before done event. url: '+url);
+									}
+								}
+								return;
+							}
+							buffer = buffer + decoder.decode(result.value, {stream:true});
+							buffer = buffer.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+							var splitIndex = buffer.indexOf('\n\n');
+							while(splitIndex > -1){
+								var block = buffer.substring(0, splitIndex);
+								buffer = buffer.substring(splitIndex+2);
+								handleBlock(block);
+								splitIndex = buffer.indexOf('\n\n');
+							}
+							return read();
+						});
+					};
+					return read();
+				}).catch(function(e){
+					if(!hasEvent){
+						callFallback();
+					}else{
+						callAbnormal('SSE request error: '+e.message+', url: '+url);
+					}
+				});
+				return true;
+			}
+		},
 		/*
 			v3.18.35.20250920 增加
 		
@@ -9463,6 +9856,99 @@ var translate = {
 			return url;
 		},
 		/**
+		 * 按 translate.request.send 原有规则组装 POST 表单参数。
+		 * <p>XHR 和 SSE 都必须通过这里生成参数，避免 stream=1 分支遗漏 browserDefaultLanguage、
+		 * appendParams 或企业版 key，导致同一个 translate.json 请求在两条传输路径上的行为不一致。</p>
+		 *
+		 * @param data 请求参数对象或字符串。传入对象时会按原逻辑追加公共参数。
+		 * @param extraParams 仅当前请求额外追加的参数，例如 SSE 请求的 stream=1。
+		 * @return application/x-www-form-urlencoded 格式的请求体
+		 */
+		buildPostParams:function(data, extraParams){
+			var params = '';
+
+			if(data == null || typeof(data) == 'undefined'){
+				data = {};
+			}
+
+			if(typeof(data) == 'string'){
+				params = data; //payload 方式 , edge 的方式
+			}else{
+				//表单提交方式
+
+				//加入浏览器默认语种  v3.6.1 增加，以便更好的进行自动切换语种
+				data.browserDefaultLanguage = translate.util.browserDefaultLanguage();
+
+				//追加附加参数
+				for(var apindex in translate.request.appendParams){
+					if (!translate.request.appendParams.hasOwnProperty(apindex)) {
+						continue;
+					}
+					data[apindex] = translate.request.appendParams[apindex];
+				}
+
+				if(typeof(translate.enterprise) != 'undefined'){
+					//加入key
+					if(typeof(translate.enterprise.key) != 'undefined' && typeof(translate.enterprise.key) == 'string' && translate.enterprise.key.length > 0){
+						data.key = translate.enterprise.key;
+					}
+				}
+
+				//只服务当前传输方式的临时参数放在最后追加，避免被 appendParams 覆盖。
+				if(typeof(extraParams) == 'object' && extraParams != null){
+					for(var epindex in extraParams){
+						if (!extraParams.hasOwnProperty(epindex)) {
+							continue;
+						}
+						data[epindex] = extraParams[epindex];
+					}
+				}
+
+				//组合参数
+				for(var index in data){
+					if (!data.hasOwnProperty(index)) {
+						continue;
+					}
+					if(params.length > 0){
+						params = params + '&';
+					}
+					params = params + index + '=' + data[index];
+				}
+			}
+			return params;
+		},
+		/**
+		 * 按 translate.request.send 原有规则组装请求头。
+		 * <p>这里返回普通对象，XHR 会逐个 setRequestHeader，fetch 会直接作为 headers 使用。</p>
+		 *
+		 * @param headers 当前请求自己的 header
+		 * @return 合并 appendHeaders 和 currentpage 后的 header 对象
+		 */
+		buildHeaders:function(headers){
+			var requestHeaders = {};
+			if(headers != null){
+				for(var index in headers){
+					if (!headers.hasOwnProperty(index)) {
+						continue;
+					}
+					requestHeaders[index] = headers[index];
+				}
+			}
+
+			//追加附加参数
+			for(var ahindex in translate.request.appendHeaders){
+				if (!translate.request.appendHeaders.hasOwnProperty(ahindex)) {
+					continue;
+				}
+				requestHeaders[ahindex] = translate.request.appendHeaders[ahindex];
+			}
+
+			if(translate.service.name != 'client.edge'){
+				requestHeaders.currentpage = window.location.href+'';
+			}
+			return requestHeaders;
+		},
+		/**
 		 * post请求
 		 * @param path 请求的path（path，传入的是translate.request.api.translate 这种的，需要使用 getUrl 来组合真正请求的url ）
 		 * @param data 请求的参数数据，传入如 
@@ -9478,8 +9964,9 @@ var translate = {
 		 * 					requestData post请求所携带的数据
 		 * 				注意，是响应数据是第一个参数，请求数据是第二个参数。 以向前兼容
 		 * @param abnormalFunc 响应异常所执行的方法，响应码不是200就会执行这个方法 ,传入如 function(xhr){}  另外这里的 xhr 会额外有个参数  xhr.requestURL 返回当前请求失败的url
+		 * @param sseCallbacks SSE 单次请求回调，只对当前请求生效，避免 translate.execute() 并发请求共享全局回调造成串线。
 		 */
-		post:function(path, data, func, abnormalFunc){
+		post:function(path, data, func, abnormalFunc, sseCallbacks){
 			var headers = {
 				'content-type':'application/x-www-form-urlencoded',
 			};
@@ -9513,6 +10000,25 @@ var translate = {
 			}
 			// ------- edge end --------
 
+			if(path == translate.request.api.translate && translate.request.sse.use === true && typeof(data) == 'object' && data != null){
+				var sseData = {};
+				for(var sseDataIndex in data){
+					if (!data.hasOwnProperty(sseDataIndex)) {
+						continue;
+					}
+					sseData[sseDataIndex] = data[sseDataIndex];
+				}
+				var selfRequest = this;
+				var sseStarted = translate.request.sse.post(path, sseData, func, abnormalFunc, function(){
+					// 只有在 SSE 还没有收到任何事件前失败，才降级回原始 JSON 请求。
+					// 这里继续使用原始 data，避免 stream=1 残留到降级请求里造成再次进入 SSE 入口。
+					selfRequest.send(path, data, data, func, 'post', true, headers, abnormalFunc, true);
+				}, sseCallbacks);
+				if(sseStarted){
+					return;
+				}
+			}
+
 			this.send(path, data, data, func, 'post', true, headers, abnormalFunc, true);
 		},
 		/**
@@ -9532,46 +10038,7 @@ var translate = {
 		 */
 		send:function(url, data, appendXhrData, func, method, isAsynchronize, headers, abnormalFunc, showErrorLog){
 			//post提交的参数
-			var params = '';
-
-			if(data == null || typeof(data) == 'undefined'){
-				data = {};
-			}
-			
-			if(typeof(data) == 'string'){
-				params = data; //payload 方式 , edge 的方式
-			}else{
-				//表单提交方式
-				
-				//加入浏览器默认语种  v3.6.1 增加，以便更好的进行自动切换语种
-				data.browserDefaultLanguage = translate.util.browserDefaultLanguage();
-				
-				//追加附加参数
-				for(var apindex in translate.request.appendParams){
-					if (!translate.request.appendParams.hasOwnProperty(apindex)) {
-			    		continue;
-			    	}
-					data[apindex] = translate.request.appendParams[apindex];
-				}
-
-				if(typeof(translate.enterprise) != 'undefined'){
-					//加入key
-					if(typeof(translate.enterprise.key) != 'undefined' && typeof(translate.enterprise.key) == 'string' && translate.enterprise.key.length > 0){
-						data.key = translate.enterprise.key;
-					}
-				}
-				
-				//组合参数
-				for(var index in data){
-					if (!data.hasOwnProperty(index)) {
-			    		continue;
-			    	}
-					if(params.length > 0){
-						params = params + '&';
-					}
-					params = params + index + '=' + data[index];
-				}
-			}
+			var params = translate.request.buildPostParams(data);
 			if(url.indexOf('https://') == 0 || url.indexOf('http://') == 0){
 				//采用的url绝对路径
 			}else{
@@ -9589,25 +10056,12 @@ var translate = {
 			//2.调用open方法（true----异步）
 			xhr.open(method,url,isAsynchronize);
 			//设置headers
-			if(headers != null){
-				for(var index in headers){
-					if (!headers.hasOwnProperty(index)) {
-			    		continue;
-			    	}
-					xhr.setRequestHeader(index,headers[index]);
-				}
-			}
-
-			//追加附加参数
-			for(var ahindex in translate.request.appendHeaders){
-				if (!translate.request.appendHeaders.hasOwnProperty(ahindex)) {
+			var requestHeaders = translate.request.buildHeaders(headers);
+			for(var headerIndex in requestHeaders){
+				if (!requestHeaders.hasOwnProperty(headerIndex)) {
 		    		continue;
 		    	}
-				xhr.setRequestHeader(ahindex,translate.request.appendHeaders[ahindex]);
-			}
-
-			if(translate.service.name != 'client.edge'){
-				xhr.setRequestHeader('currentpage', window.location.href+'');
+				xhr.setRequestHeader(headerIndex,requestHeaders[headerIndex]);
 			}
 			xhr.send(params);
 			//4.请求状态改变事件
