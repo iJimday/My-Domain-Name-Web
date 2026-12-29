@@ -14,7 +14,7 @@ var translate = {
 	 * 格式：major.minor.patch.date
 	 */
 	// AUTO_VERSION_START
-	version: '4.0.5.20260520',
+	version: '4.2.1.20261212',
 	
 	/*js translate.config start*/
 	/*
@@ -96,6 +96,11 @@ var translate = {
 				class:[],
 				tag:[],
 				id:[],
+				// whole 行内上下文分段翻译开关。默认关闭，避免旧 translate.json 接口无法处理数组分段请求。
+				context:{
+					// 对应的数据 translate.whole.context.is_use
+					use:false
+				},
 			};
 			//鼠标划词翻译 https://translate.zvo.cn/4072.html
 			selectionTranslate = {
@@ -104,7 +109,7 @@ var translate = {
 			};
 			request = {
 				api:{
-					// 指定翻译服务接口 https://translate.zvo.cn/4068.html   translate.request.setHost(['https://api.translate.zvo.cn/','https://api2.translate.zvo.cn/']);
+					// 指定翻译服务接口 https://translate.zvo.cn/4068.html   translate.request.setHost(['https://api-translate.zvo.cn/','https://api2.translate.zvo.cn/']);
 					// 这里数据同步的是 translate.request.api.host
 					host:[],
 					// 获取支持的语种列表接口， 可以设置两种形态。
@@ -197,6 +202,7 @@ var translate = {
 			data.whole.class = translate.whole.class;
 			data.whole.tag = translate.whole.tag;
 			data.whole.id = translate.whole.id;
+			data.whole.context.use = translate.whole.context.isUse();
 			data.selectionTranslate.use = translate.selectionTranslate.use;
 			data.request.api.host = translate.request.api.host;
 			data.request.api.language = translate.request.api.language;
@@ -237,6 +243,7 @@ var translate = {
 			var listener = (typeof(data.listener) === 'object' && data.listener !== null) ? data.listener : {};
 			var ignore = (typeof(data.ignore) === 'object' && data.ignore !== null) ? data.ignore : {};
 			var whole = (typeof(data.whole) === 'object' && data.whole !== null) ? data.whole : {};
+			var wholeContext = (typeof(whole.context) === 'object' && whole.context !== null) ? whole.context : {};
 			var selectionTranslate = (typeof(data.selectionTranslate) === 'object' && data.selectionTranslate !== null) ? data.selectionTranslate : {};
 			var request = (typeof(data.request) === 'object' && data.request !== null) ? data.request : {};
 			var requestApi = (typeof(request.api) === 'object' && request.api !== null) ? request.api : {};
@@ -267,43 +274,56 @@ var translate = {
 			if(typeof(language.defaultTo) === 'string' && language.defaultTo.trim().length>0){
 				translate.language.setDefaultTo(language.defaultTo);
 			}
-			if(typeof(language.autoDiscriminateLocalLanguage) === 'boolean' && language.autoDiscriminateLocalLanguage === true){
-				translate.setAutoDiscriminateLocalLanguage();
+			if(typeof(language.autoDiscriminateLocalLanguage) === 'boolean'){
+				if(language.autoDiscriminateLocalLanguage){
+					translate.setAutoDiscriminateLocalLanguage();
+				}else{
+					translate.autoDiscriminateLocalLanguage = false;
+				}
 			}
-			if(typeof(language.range) === 'object' && language.range.length > 0){
+			if(Array.isArray(language.range)){
 				translate.language.translateLanguagesRange = language.range;
 			}
 			if(typeof(languageUrlParamControl.use) === 'boolean'){
 				translate.language.setUrlParamControl_use = languageUrlParamControl.use;
 			}
 			if(typeof(languageUrlParamControl.name) === 'string' && languageUrlParamControl.name.trim().toLowerCase() !== 'language'){
-				translate.language.setUrlParamControl(languageUrlParamControl.name);
+				if(languageUrlParamControl.use === false){
+					translate.language.setUrlParamControl_name = languageUrlParamControl.name;
+				}else{
+					translate.language.setUrlParamControl(languageUrlParamControl.name);
+				}
 			}
 			if(typeof(language.translateLocal) === 'boolean'){
 				translate.language.translateLocal = language.translateLocal;
 			}
-			if(typeof(data.images) === 'object'){
+			if(data.images != null && typeof(data.images) === 'object'){
 				translate.images.queues = data.images;
 			}
-			if(typeof(data.nomenclature) === 'object'){
+			if(data.nomenclature != null && typeof(data.nomenclature) === 'object'){
 				translate.nomenclature.data = data.nomenclature;
 			}
 			if(typeof(listener.use) === 'boolean'){
 				translate.listener.use = listener.use;
 			}
-			if(typeof(ignore.text) === 'object'){
+			if(ignore.text != null && typeof(ignore.text) === 'object'){
 				translate.ignore.text = ignore.text;
 			}
-			if(typeof(ignore.textRegex) === 'object'){
+			if(ignore.textRegex != null && typeof(ignore.textRegex) === 'object'){
 				translate.ignore.textRegex = ignore.textRegex;
 			}
-			if(typeof(ignore.id) === 'object'){
+			if(ignore.id != null && typeof(ignore.id) === 'object'){
 				translate.ignore.id = ignore.id;
 			}
-			if(typeof(ignore.class) === 'object'){
-				translate.ignore.class = ignore.class;
+			if(ignore.class != null && typeof(ignore.class) === 'object'){
+				if(Array.isArray(ignore.class.data)){
+					translate.ignore.class.data = ignore.class.data;
+				}
+				if(ignore.class.conditionFunction != null && typeof(ignore.class.conditionFunction) === 'object'){
+					translate.ignore.class.conditionFunction = ignore.class.conditionFunction;
+				}
 			}
-			if(typeof(ignore.tag) === 'object'){
+			if(ignore.tag != null && typeof(ignore.tag) === 'object'){
 				translate.ignore.tag = ignore.tag;
 			}
 			if(typeof(data.service) === 'string' && data.service.trim().length > 0){
@@ -312,25 +332,32 @@ var translate = {
 			if(typeof(whole.enableAll) === 'boolean'){
 				translate.whole.isEnableAll = whole.enableAll;
 			}
-			if(typeof(whole.class) === 'object'){
+			if(whole.class != null && typeof(whole.class) === 'object'){
 				translate.whole.class = whole.class;
 			}
-			if(typeof(whole.tag) === 'object'){
+			if(whole.tag != null && typeof(whole.tag) === 'object'){
 				translate.whole.tag = whole.tag;
 			}
-			if(typeof(whole.id) === 'object'){
+			if(whole.id != null && typeof(whole.id) === 'object'){
 				translate.whole.id = whole.id;
+			}
+			if(typeof(wholeContext.use) === 'boolean'){
+				translate.whole.context.is_use = wholeContext.use;
 			}
 			if(typeof(selectionTranslate.use) === 'boolean' && selectionTranslate.use === true){
 				if(translate.selectionTranslate.use === false){ //没有启动，才会启动
 					translate.selectionTranslate.start();
 				}
 			}
-			if(typeof(requestApi.host) === 'object'){
+			if(requestApi.host != null && typeof(requestApi.host) === 'object'){
 				translate.request.api.host = requestApi.host;
 			}
 			if(typeof(requestApi.language) === 'string'){
 				translate.request.api.language = requestApi.language;
+			}
+			// 与配置导出保持一致，恢复翻译接口路径；未传入时保留原值，空字符串仍可禁用接口请求。
+			if(typeof(requestApi.translate) === 'string'){
+				translate.request.api.translate = requestApi.translate;
 			}
 			if(typeof(requestApi.ip) === 'string'){
 				translate.request.api.ip = requestApi.ip;
@@ -350,10 +377,10 @@ var translate = {
 			if(typeof(requestListener.minIntervalTime) === 'number'){
 				translate.request.listener.minIntervalTime = requestListener.minIntervalTime;
 			}
-			if(typeof(request.appendParams) === 'object'){
+			if(request.appendParams != null && typeof(request.appendParams) === 'object'){
 				translate.request.appendParams = request.appendParams;
 			}
-			if(typeof(request.appendHeaders) === 'object'){
+			if(request.appendHeaders != null && typeof(request.appendHeaders) === 'object'){
 				translate.request.appendHeaders = request.appendHeaders;
 			}
 			if(typeof(requestSse.use) === 'boolean'){
@@ -362,7 +389,7 @@ var translate = {
 			if(typeof(request.waitingExecute) === 'boolean'){
 				translate.waitingExecute.use = request.waitingExecute;
 			}
-			if(typeof(element.tagAttribute) === 'object'){
+			if(element.tagAttribute != null && typeof(element.tagAttribute) === 'object'){
 				translate.element.tagAttribute = element.tagAttribute;
 			}
 			if(typeof(progressApi.use) === 'boolean' && progressApi.use === true){
@@ -373,7 +400,7 @@ var translate = {
 			if(typeof(progress.style) === 'string'){
 				translate.progress.style = progress.style;
 			}
-			if(typeof(network.rules) === 'object'){
+			if(network.rules != null && typeof(network.rules) === 'object'){
 				translate.network.rules = network.rules;
 			}
 			if(typeof(network.use) === 'boolean' && network.use === true){
@@ -445,7 +472,7 @@ var translate = {
 		/* 
 			支持哪些语言切换
 			v1.x 版本包括：de,hi,lt,hr,lv,ht,hu,zh-CN,hy,uk,mg,id,ur,mk,ml,mn,af,mr,uz,ms,el,mt,is,it,my,es,et,eu,ar,pt-PT,ja,ne,az,fa,ro,nl,en-GB,no,be,fi,ru,bg,fr,bs,sd,se,si,sk,sl,ga,sn,so,gd,ca,sq,sr,kk,st,km,kn,sv,ko,sw,gl,zh-TW,pt-BR,co,ta,gu,ky,cs,pa,te,tg,th,la,cy,pl,da,tr 
-			v2.x 版本根据后端翻译服务不同，支持的语言也不同。具体支持哪些，可通过 http://api.translate.zvo.cn/doc/language.json.html 获取 （如果您私有部署的，将请求域名换为您自己私有部署的域名）
+			v2.x 版本根据后端翻译服务不同，支持的语言也不同。具体支持哪些，可通过 http://api-translate.zvo.cn/doc/language.json.html 获取 （如果您私有部署的，将请求域名换为您自己私有部署的域名）
 		*/
 		languages:'',
 		alreadyRender:false, //当前是否已渲染过了 true为是 v2.2增加
@@ -508,7 +535,7 @@ var translate = {
 				if(typeof(translate.selectLanguageTag.supportLanguageMap) == 'undefined'){
 					translate.selectLanguageTag.supportLanguageMap = new Map();
 					for(var si = 0; si<languageList.length; si++){
-						if(typeof(languageList[si]) != 'undefined' && typeof(languageList[si].id)){
+						if(languageList[si] != null && typeof(languageList[si].id) === 'string'){
 							translate.selectLanguageTag.supportLanguageMap.set(languageList[si].id, languageList[si]);
 						}
 					}
@@ -545,6 +572,9 @@ var translate = {
 
 
 			for(var i = 0; i<languageList.length; i++){
+				if(languageList[i] == null || typeof(languageList[i].id) !== 'string' || typeof(languageList[i].name) !== 'string'){
+					continue;
+				}
 				var option = document.createElement("option"); 
 			    option.setAttribute("value",languageList[i].id);
 
@@ -574,6 +604,10 @@ var translate = {
 			} 
 
 			//将select加入进网页显示
+			var oldSelectLanguage = document.getElementById(selectLanguage.id);
+			if(oldSelectLanguage != null){
+				oldSelectLanguage.parentNode.removeChild(oldSelectLanguage);
+			}
 			document.getElementById(translate.selectLanguageTag.documentId).appendChild(selectLanguage);
 				
 		},
@@ -612,14 +646,17 @@ var translate = {
 				//从接口加载语种
 				translate.request.post(translate.request.api.language, {}, function(responseData, requestData){
 					if(responseData.result == 0){
+						translate.selectLanguageTag.alreadyRender = false;
 						translate.log('load language list error : '+responseData.info);
 						return;
 					}
 					//console.log(data.list);
 					translate.request.api.language = responseData.list; //进行缓存，下一次切换语言渲染的时候直接从缓存取，就不用在通过网络加载了
 					translate.selectLanguageTag.customUI(translate.selectLanguageTag.customLanguagesHandle(responseData.list));
-				}, null);
-			}else if(typeof(translate.request.api.language) == 'object'){
+				}, function(){
+					translate.selectLanguageTag.alreadyRender = false;
+				});
+			}else if(translate.request.api.language != null && typeof(translate.request.api.language) == 'object'){
 				//无网络环境下，自定义显示语种
 				translate.selectLanguageTag.customUI(translate.selectLanguageTag.customLanguagesHandle(translate.request.api.language));
 			}
@@ -760,16 +797,18 @@ var translate = {
 			// 语言切换请求
 			CHANGE_LANGUAGE: 'translate-js-iframe-changeLanguage',
 			// 语言切换完成通知
-			LANGUAGE_CHANGED: 'translate-js-iframe-languageChanged',
-			// 心跳检测
-			PING: 'translate-js-iframe-ping',
-			PONG: 'translate-js-iframe-pong'
+			LANGUAGE_CHANGED: 'translate-js-iframe-languageChanged'
 		},
 
 		/**
 		 * 是否已初始化监听器
 		 */
 		initialized: false,
+
+		/**
+		 * message 监听函数引用，用于 reset() 时移除监听器。
+		 */
+		_messageHandler: null,
 
 		/**
 		 * 允许接收的跨域消息来源。
@@ -950,9 +989,18 @@ var translate = {
 			this.initialized = true;
 
 			var self = this;
-			window.addEventListener('message', function(event){
+			this._messageHandler = function(event){
 				self.handleMessage(event);
-			}, false);
+			};
+			window.addEventListener('message', this._messageHandler, false);
+		},
+
+		reset: function(){
+			if(this._messageHandler !== null){
+				window.removeEventListener('message', this._messageHandler, false);
+				this._messageHandler = null;
+			}
+			this.initialized = false;
 		},
 
 		/**
@@ -977,9 +1025,7 @@ var translate = {
 				var type = data.type;
 				if(
 					type !== translate.postMessage.TYPES.CHANGE_LANGUAGE &&
-					type !== translate.postMessage.TYPES.LANGUAGE_CHANGED &&
-					type !== translate.postMessage.TYPES.PING &&
-					type !== translate.postMessage.TYPES.PONG
+					type !== translate.postMessage.TYPES.LANGUAGE_CHANGED
 				){
 					return;
 				}
@@ -992,25 +1038,6 @@ var translate = {
 				if(type === translate.postMessage.TYPES.CHANGE_LANGUAGE){
 					if(typeof data.language === 'string' && data.language.trim().length > 0){
 						translate.postMessage.onReceiveChangeLanguage(data.language, data.fromParent);
-					}
-				}
-
-				if(type === translate.postMessage.TYPES.PING){
-					var source = event.source;
-					if(source){
-						translate.postMessage.send(source, translate.postMessage.TYPES.PONG, {
-							version: translate.version,
-							language: translate.to
-						}, event.origin);
-					}
-				}
-
-				if(type === translate.postMessage.TYPES.PONG){
-					translate.log('[postMessage] Received PONG from iframe, version: ' + data.version + ', language: ' + data.language);
-					if(typeof translate.postMessage._pingCallback === 'function'){
-						var callback = translate.postMessage._pingCallback;
-						translate.postMessage._pingCallback = null;
-						callback(data);
 					}
 				}
 
@@ -1185,24 +1212,6 @@ var translate = {
 					}, translate.postMessage.getIframeOrigin(iframe));
 				}
 			}
-		},
-
-		/**
-		 * 向指定 iframe 发送心跳检测
-		 * @param {HTMLIFrameElement} iframe - iframe 元素
-		 * @param {function} callback - 回调函数
-		 */
-		ping: function(iframe, callback){
-			if(!iframe || !iframe.contentWindow){
-				return;
-			}
-
-			// 存储回调
-			if(typeof callback === 'function'){
-				this._pingCallback = callback;
-			}
-
-			translate.postMessage.send(iframe.contentWindow, translate.postMessage.TYPES.PING, {}, translate.postMessage.getIframeOrigin(iframe));
 		}
 	},
 	/*js translate.postMessage end*/
@@ -1421,6 +1430,1026 @@ var translate = {
 	autoDiscriminateLocalLanguage:false,
 	documents:[], //指定要翻译的元素的集合,可设置多个，如设置： document.getElementsByTagName('DIV')
 	
+	/*js translate.group start*/
+	/*
+		按段落提取带权重的文本片段，使用支持 group 的 translate.service 接口整体翻译并回填。
+
+		使用示例：
+		var article = document.getElementById('article');
+		translate.group.addElements(article, function(element){
+			// false 表示此子元素及其后代不参与当前区域的 group 分组。
+			return !element.classList.contains('no-group');
+		});
+		translate.execute([article]); // 扫描区域，按段落分组，同一批次的所有分组发送一次请求。
+
+		也可以手动调用 analyze(paragraph) 查看一个段落的片段。execute 会自动按段落拆分。
+		addElements 负责登记区域及过滤函数，inGroup 负责判断归属，analyze 负责读取文本；
+		登记区域本身不会发起翻译请求，也不会自动改写其中的网页内容。
+	*/
+	group:{
+		/*
+			启用分组提取的区域元素集合，默认空数组，表示尚未登记任何区域。
+			每项结构为 {element: DOM元素, ignoreFunction: function(element){return true;}}。
+			通过 addElements 登记，element 保存真实引用，不填写 id、选择器或 HTML。
+			v4.1.3 起使用这个对象数组结构，取代之前直接保存 Element 的数组；
+			不再将 NodeList/HTMLCollection 直接赋给 elements，需要逐个调用 addElements。
+			可以读取本数组查看配置，也可以赋值 [] 清空全部登记区域。
+		*/
+		elements:[],
+
+		// 扫描和回填共用的页面标记，包括登记区域外的祖先。只对真实 Element 调用。
+		_hasIgnoreAttribute:function(element){
+			var value = element.getAttribute('translate');
+			return element.hasAttribute('hidden') || (typeof(value) === 'string' && value.toLowerCase() === 'no') ||
+				/(^|\s)notranslate(\s|$)/.test(element.getAttribute('class') || '');
+		},
+
+		/*
+			读取本批次已完成且有事件记录的扫描范围，供后续 group 分析使用。
+			@param uuid 本批翻译任务的标识，对应 translate.nodeQueue[uuid]，不是 DOM 节点。
+			@return 新数组，每项引用原来的 {root, events, complete} 范围对象，
+				结构详见 nodeQueue 定义；本方法不复制事件、快照或 DOM 节点。
+				批次不存在、尚无扫描记录或没有完整范围时返回 []。
+			示例：var scopes = translate.group._getScanScopes(uuid);
+				后续按 scopes[i].events 分析结构，不再递归扫描网页子树。
+
+			这是内部读取方法，只接受 complete === true 且 events 非空的范围，
+			按原顺序返回，不改动原记录；使用方也不应修改返回的范围及事件对象。
+			根节点相同且完整事件序列相同的范围仅保留首次记录。
+			某范围的完整子流已被另一个完整范围记录时，不再重复返回该范围。
+			例如先扫 p 再扫外层 div，若 div 中的 p 子流完全相同，则只返回 div 范围；
+			仅部分重叠或无法完整匹配的范围仍保留，原始 scan.scopes 始终不变。
+			比较依据是已记录事件的 type 与 snapshot 引用，不按文字或实时 DOM 判断，
+			也不表示节点当前值未变化；本方法尚未判断 group 归属、拆分段落或迁移翻译队列。
+			_collectGroups 在准备本批任务时读取这里返回的扫描范围。
+		*/
+		_getScanScopes:function(uuid){
+			var batch = translate.nodeQueue[uuid];
+			if(batch == null || batch.scan == null || !Array.isArray(batch.scan.scopes)){
+				return [];
+			}
+			var scopes = [];
+			// 临时按真实 root 引用索引，只比较同根范围；不修改原扫描记录。
+			var scopesByRoot = new Map();
+			for(var i = 0; i < batch.scan.scopes.length; i++){
+				var scope = batch.scan.scopes[i];
+				if(scope != null && scope.complete === true && Array.isArray(scope.events) && scope.events.length > 0){
+					var sameRootScopes = scopesByRoot.get(scope.root) || [];
+					var duplicate = false;
+					for(var j = 0; j < sameRootScopes.length; j++){
+						var previousEvents = sameRootScopes[j].events;
+						if(previousEvents.length !== scope.events.length){
+							continue;
+						}
+						var sameEvents = true;
+						for(var k = 0; k < scope.events.length; k++){
+							// 每次扫描会新建事件对象，因此比较 type 和共享的 snapshot 引用。
+							if(previousEvents[k].type !== scope.events[k].type || previousEvents[k].snapshot !== scope.events[k].snapshot){
+								sameEvents = false;
+								break;
+							}
+						}
+						if(sameEvents){
+							duplicate = true;
+							break;
+						}
+					}
+					if(!duplicate){
+						scopes.push(scope);
+						sameRootScopes.push(scope);
+						scopesByRoot.set(scope.root, sameRootScopes);
+					}
+				}
+			}
+			// 同根去重后，再比较全部候选；后扫描的父范围也可以覆盖先扫描的子范围。
+			// 只过滤返回数组，不删除 scan.scopes，也不修改其中的事件及快照。
+			var uncoveredScopes = [];
+			for(var i = 0; i < scopes.length; i++){
+				var covered = false;
+				for(var j = 0; j < scopes.length; j++){
+					if(translate.group._isScanScopeCovered(scopes[i], scopes[j])){
+						covered = true;
+						break;
+					}
+				}
+				if(!covered){
+					uncoveredScopes.push(scopes[i]);
+				}
+			}
+			return uncoveredScopes;
+		},
+
+		/*
+			判断子扫描范围的完整事件记录，是否已被另一个扫描范围完整覆盖。
+			@param scope 待判断的子范围对象 {root, events, complete}，来自 scan.scopes。
+			@param parentScope 可能覆盖它的范围对象，结构同 scope；不是 DOM 父元素。
+			@return boolean。两个范围必须完整、根节点不同，且父事件中存在与子范围
+				逐项 type、snapshot 引用相同的一段完整子流，才返回 true。
+			示例：translate.group._isScanScopeCovered(paragraphScope, articleScope);
+				paragraphScope 对应段落扫描记录，articleScope 对应整篇文章扫描记录。
+
+			只使用已有事件，不读取实时 DOM 的 contains、parentNode 或 childNodes。
+			enter/leave 必须按快照引用正确配对，Text 对应单条 text；父流不完整或
+			配对异常时返回 false，保守保留子范围。父流更长，避免相互覆盖形成循环。
+			不修改两份范围、事件或快照；由 _getScanScopes 筛选被完整覆盖的范围时调用。
+		*/
+		_isScanScopeCovered:function(scope, parentScope){
+			if(scope == null || parentScope == null || scope.complete !== true || parentScope.complete !== true || scope.root === parentScope.root){
+				return false;
+			}
+			var events = scope.events;
+			var parentEvents = parentScope.events;
+			if(!Array.isArray(events) || events.length === 0 || !Array.isArray(parentEvents) || parentEvents.length <= events.length){
+				return false;
+			}
+			var stack = []; // 保存尚未配对的 enter 事件下标，遇到 leave 时取出。
+			var covered = false;
+			for(var i = 0; i < parentEvents.length; i++){
+				var event = parentEvents[i];
+				if(event == null || event.snapshot == null || (i === 0 && event.snapshot.node !== parentScope.root)){
+					return false;
+				}
+				if(event.type === 'enter'){
+					if(stack.length === 0 && i !== 0){
+						return false; // 同一个范围不能有两个独立的顶层容器。
+					}
+					stack.push(i);
+					continue;
+				}
+				var start = i; // Text 的子流只有当前事件；容器子流从对应 enter 开始。
+				if(event.type === 'leave'){
+					start = stack.pop();
+					if(typeof(start) === 'undefined' || parentEvents[start].snapshot !== event.snapshot){
+						return false;
+					}
+				}else if(event.type !== 'text' || stack.length === 0){
+					return false;
+				}
+				if(event.snapshot.node !== scope.root || i - start + 1 !== events.length){
+					continue;
+				}
+				var sameEvents = true;
+				for(var j = 0; j < events.length; j++){
+					var childEvent = events[j];
+					var parentEvent = parentEvents[start + j];
+					if(childEvent == null || childEvent.type !== parentEvent.type || childEvent.snapshot !== parentEvent.snapshot){
+						sameEvents = false;
+						break;
+					}
+				}
+				if(sameEvents){
+					covered = true;
+				}
+			}
+			// 即使已找到相同子流，也须验证父流剩余事件正常闭合后再确认覆盖。
+			return stack.length === 0 && covered;
+		},
+
+		/*
+			判断节点快照中的标签是否是段落切分的候选边界。
+			@param snapshot 已有扫描事件的 snapshot，例如 scope.events[i].snapshot；
+				使用其中的 nodeType、nodeName，不传实时 DOM 节点作为参数。
+			@return boolean。块级容器及 br/hr 返回 true；行内标签、Text、Document、
+				DocumentFragment 和无效参数返回 false，不表示这些节点应被忽略。
+			示例：translate.group._isParagraphBoundary({nodeType: 1, nodeName: 'P'});
+				返回 true；真实分析时应传入事件中已有的快照，不需重新构造。
+
+			沿用 analyze 的块级容器标签名单，并将 br 也作为边界；本方法不修改 analyze。
+			后续消费事件时，div/p 等容器的 enter 和 leave 两侧都应结束当前段，
+			防止“前<p>中</p>后”被拼成一段；br/hr 仅在 enter 时切分，避免重复产生空段。
+			本方法只识别标签，不生成段落，不判断 group 归属或执行忽略规则。
+			扫描范围的起止、控件及非正文/忽略区域的阻断，由后续事件分析另外处理。
+			只读快照字段，不读取实时 DOM 或 CSS；CSS 改变 display 的布局不在本规则内。
+			供 _splitScanScope 在准备分组时识别结构边界。
+		*/
+		_isParagraphBoundary:function(snapshot){
+			if(snapshot == null || snapshot.nodeType !== 1 || typeof(snapshot.nodeName) !== 'string'){
+				return false;
+			}
+			return /^(html|body|address|article|aside|blockquote|br|caption|center|dd|details|dialog|dir|div|dl|dt|fieldset|figcaption|figure|footer|form|h[1-6]|header|hgroup|hr|legend|li|main|menu|nav|ol|p|search|section|summary|table|tbody|td|tfoot|th|thead|tr|ul)$/i.test(snapshot.nodeName);
+		},
+
+		/*
+			按已有扫描事件的块级边界，将一个完整范围拆成候选段落。
+			@param scope scan.scopes 中的完整范围 {root, events, complete}，不是 DOM 元素。
+			@return 新数组，每项为 {events: [], ancestors: []}；没有非空白 Text 时返回 []。
+				events：本段按原顺序保留的事件，引用原事件及快照，不复制节点或文字。
+				ancestors：本段第一条事件发生前尚未闭合的容器快照，按外到内排列。
+				它不是段内所有文字共同的祖先；后续从该上下文继续回放 enter/leave，
+				即可还原每个 Text 在扫描事件中的祖先路径，不依赖首遇 snapshot.parent。
+			示例：var paragraphs = translate.group._splitScanScope(scope);
+				对于“前<p><b>中</b>间</p>后”，三段的 Text 分别为“前”、“中间”、“后”。
+
+			容器在 enter 和 leave 两侧切分；br/hr 仅在 enter 时切分。
+			只输出含非空白 Text 的候选段，但保留该段中的全部空白及结构事件。
+			保留结构事件是为了后续识别无文字控件、非正文及忽略分支的阻断位置；
+			这些区域仍需后续过滤并继续切分，不能仅删除其文字后拼接两侧正文。
+			本方法不判断 group 归属、不计算 weight、不发请求，也不迁移普通翻译队列。
+			只读扫描记录，不访问实时 DOM 或修改输入；未完成或事件配对异常时返回 []。
+			由 _collectGroups 在检查区域归属之前调用。
+		*/
+		_splitScanScope:function(scope){
+			if(scope == null || scope.complete !== true || !Array.isArray(scope.events) || scope.events.length === 0){
+				return [];
+			}
+			var paragraphs = [], stack = [], current = null, hasText = false;
+			var flush = function(){
+				if(current != null && hasText){
+					paragraphs.push(current);
+				}
+				current = null;
+				hasText = false;
+			};
+			for(var i = 0; i < scope.events.length; i++){
+				var event = scope.events[i];
+				if(event == null || event.snapshot == null || (i === 0 && event.snapshot.node !== scope.root)){
+					return [];
+				}
+				var snapshot = event.snapshot;
+				if(event.type === 'enter'){
+					if(stack.length === 0 && i !== 0){
+						return [];
+					}
+				}else if(event.type === 'leave'){
+					if(stack.length === 0 || stack[stack.length - 1] !== snapshot){
+						return [];
+					}
+				}else if(event.type !== 'text' || snapshot.nodeType !== 3 || typeof(snapshot.text) !== 'string' ||
+					(stack.length === 0 && scope.events.length !== 1)){
+					return [];
+				}
+				var boundary = translate.group._isParagraphBoundary(snapshot);
+				if(event.type === 'enter' && boundary){
+					flush();
+				}
+				if(current == null){
+					current = {events: [], ancestors: stack.slice()};
+				}
+				current.events.push(event);
+				if(event.type === 'enter'){
+					stack.push(snapshot);
+				}else if(event.type === 'leave'){
+					stack.pop();
+				}else if(/\S/.test(snapshot.text)){
+					hasText = true;
+				}
+				if(event.type === 'leave' && boundary && !/^(br|hr)$/i.test(snapshot.nodeName)){
+					flush();
+				}
+			}
+			if(stack.length !== 0){
+				return [];
+			}
+			flush();
+			return paragraphs;
+		},
+
+		/*
+			将本批次的候选段落收集为实际 group，保留文本与回填节点的一一对应。
+			@param uuid translate.nodeQueue[uuid] 的批次标识，不是 DOM 元素。
+			@return 新数组，每项为 {words: [{text, weight}, ...], nodes: [Text, ...]}。
+				words[i] 与 nodes[i] 始终对应；只有 words 可提交接口，nodes 留在浏览器。
+				text 使用扫描快照，保留空白，不合并同权重或相同文字的不同 Text；
+				快照是本批次首遇文本，不保证是页面初始原文，详见 nodeQueue.scan。
+			示例：var groups = translate.group._collectGroups(uuid);
+				<p><b>我们</b>是<b>全世界</b>最好的</p> 生成一个四片段 group。
+
+			使用 _getScanScopes 和 _splitScanScope 的事件顺序，不重新扫描 DOM 子树。
+			结构和权重按事件祖先计算；group 配置、属性及忽略条件按收集时的状态判断。
+			登记根自身权重为 0，其后任一行内祖先使文字权重为 1；切段不重置祖先权重。
+			多个登记区域同时允许时采用最外层允许区域，避免重复登记内层把同一句切碎。
+			离开该区域或遇到拒绝分支时结束当前组，内层独立登记仍可重新允许 group。
+			脚本、嵌入内容、控件及 hidden/translate=no/notranslate 子树不能被重新允许。
+			命中 ignore 标签、id、class 配置的元素同时作为分隔点，包括无文字的空元素；
+			这只是保守切段，不剪枝，条件忽略仍逐 Text 调用现有 isIgnore 接口判断。
+			候选段之间不拼接，纯空白组不输出。同一 Text 首次合格分组优先，避免重复回填；
+			重复 Text 或事件已覆盖的父子关系改变时先切段再跳过，不能把两侧文字直接拼接。
+			仅沿父链补充扫描根外的上下文；不使用可能已过期的 snapshot.parent。
+			整个扫描根搬家但内部结构未变时，使用收集时的外层祖先配置。
+			_prepareGroups 用返回的候选段迁移普通任务；收集期间保持扫描记录、队列和 DOM 原样。
+			用户的 ignoreFunction 及忽略条件仍可能被多次调用，应只判断、不修改 DOM。
+		*/
+		_collectGroups:function(uuid){
+			var groups = [], usedNodes = new Set(), entries = translate.group.elements;
+			if(!Array.isArray(entries) || entries.length === 0){
+				return groups;
+			}
+			var excludedTags = /^(script|style|link|meta|template|noscript|iframe|object|embed|canvas|svg|math|input|textarea|select|option|optgroup|button|datalist)$/i;
+			var isExcluded = function(snapshot){
+				if(snapshot.nodeType !== 1){ return false; }
+				return excludedTags.test(snapshot.nodeName) || translate.group._hasIgnoreAttribute(snapshot.node);
+			};
+			// 查找最外层允许的登记根；回调只接收其后代 Element，严格 false 才拒绝。
+			var rootIndex = function(path){
+				for(var i = 0; i < path.length; i++){
+					for(var j = 0; j < entries.length; j++){
+						var entry = entries[j];
+						if(entry == null || entry.element !== path[i].node || path[i].nodeType !== 1){ continue; }
+						var allowed = true;
+						for(var k = i + 1; k < path.length; k++){
+							if(path[k].nodeType === 1 && typeof(entry.ignoreFunction) === 'function' && entry.ignoreFunction(path[k].node) === false){
+								allowed = false;
+								break;
+							}
+						}
+						if(allowed){ return i; }
+					}
+				}
+				return -1;
+			};
+			var isIgnoreBoundary = function(snapshot){
+				if(snapshot.nodeType !== 1){ return false; }
+				var node = snapshot.node, classes = (node.getAttribute('class') || '').split(/\s+/);
+				return translate.ignore.tag.indexOf(snapshot.nodeName.toLowerCase()) >= 0 ||
+					(node.id.length > 0 && translate.ignore.id.indexOf(node.id) >= 0) ||
+					classes.some(function(name){ return name.length > 0 && translate.ignore.class.data.indexOf(name) >= 0; });
+			};
+			var current = null, currentRoot = null, hasText = false;
+			var flush = function(){
+				if(current != null && hasText){
+					groups.push(current);
+					current.nodes.forEach(function(node){ usedNodes.add(node); });
+				}
+				current = null;
+				currentRoot = null;
+				hasText = false;
+			};
+			var scopes = translate.group._getScanScopes(uuid);
+			for(var si = 0; si < scopes.length; si++){
+				var scope = scopes[si], outer = [], parent = translate.element.getParentNode(scope.root);
+				while(parent != null){
+					outer.unshift({node: parent, nodeType: parent.nodeType, nodeName: parent.nodeName});
+					parent = translate.element.getParentNode(parent);
+				}
+				var paragraphs = translate.group._splitScanScope(scope);
+				for(var pi = 0; pi < paragraphs.length; pi++){
+					var paragraph = paragraphs[pi], path = outer.concat(paragraph.ancestors);
+					for(var ei = 0; ei < paragraph.events.length; ei++){
+						var event = paragraph.events[ei], snapshot = event.snapshot, node = snapshot.node;
+						if(event.type !== 'text'){
+							if(event.type === 'enter'){ path.push(snapshot); }
+							if(isExcluded(snapshot) || isIgnoreBoundary(snapshot)){ flush(); }
+							if(event.type === 'leave'){ path.pop(); }
+							var index = rootIndex(path);
+							if(index < 0 || (currentRoot != null && currentRoot !== path[index].node)){ flush(); }
+							continue;
+						}
+						// 已记录的父子关系发生变化时跳过该 Text，留给后续重新扫描处理。
+						var validPath = path.length > 0 && node.parentNode === path[path.length - 1].node;
+						for(var di = 1; validPath && di < path.length; di++){
+							validPath = translate.element.getParentNode(path[di].node) === path[di - 1].node;
+						}
+						var index = validPath ? rootIndex(path) : -1;
+						if(index < 0 || path.some(isExcluded) || translate.ignore.isIgnore(node, {node: node, attribute: ''})){
+							flush();
+							continue;
+						}
+						if(currentRoot != null && currentRoot !== path[index].node){ flush(); }
+						if(usedNodes.has(node) || (current != null && current.nodes.indexOf(node) >= 0)){
+							flush();
+							continue;
+						}
+						if(snapshot.text.length === 0){ continue; }
+						var weight = 0;
+						for(var wi = index + 1; wi < path.length; wi++){
+							if(path[wi].nodeType === 1 && !translate.group._isParagraphBoundary(path[wi])){ weight = 1; }
+						}
+						if(current == null){
+							current = {words: [], nodes: []};
+							currentRoot = path[index].node;
+						}
+						current.words.push({text: snapshot.text, weight: weight});
+						current.nodes.push(node);
+						hasText = hasText || /\S/.test(snapshot.text);
+					}
+					flush();
+				}
+			}
+			return groups;
+		},
+
+		/*
+			将扫描后收集的 group 准备为本批次的独立翻译队列，并迁出对应的普通正文任务。
+			@param uuid 已完成扫描的 translate.nodeQueue[uuid] 批次标识。
+			@return 本批次的 groups 数组，每项 {to, words, nodes}，详见 nodeQueue 注释。
+				批次或目标语种无效时返回 []；已准备过时直接返回原 groups，不重复迁移。
+			示例：var groups = translate.group._prepareGroups(uuid);
+
+			普通 list 的 translateText 仍是字符串；group 单独放在同级 groups，避免被旧缓存、
+			二次扫描及字符串回填逻辑误处理。只按真实 Text 引用迁移，保留同 hash 的其他目标，
+			不迁移真实 Attr、元素属性或 input/textarea 的实时 value，也不清空节点历史。
+			先完成全部候选的检查，再迁移任务；条件不满足时保留整个候选的原普通翻译任务。
+			同一组及同一 Text 可混合多种语言，不保存 from，由后端对整句自动识别。
+			普通队列仅用于确认是否有当前任务及迁移目标，不按其语种拆分 group。
+			空白、数字、纯标点和已有目标语种文字可作为上下文；整组至少有一个
+			有当前任务且含非目标语种的片段，纯目标语种或纯符号不单独触发 group 翻译。
+			配置了 translateLanguagesRange 时，含范围外非目标语种的候选整组保留原流程，
+			即使该语种的普通任务已被过滤，也不借 group 把其原文重新提交翻译。
+			文本已变化、正文已有翻译结果、命中局部术语/忽略文本或特殊队列项时，整组回退。
+			无待翻译任务的上下文允许已有原样结果（originalText === resultText === 当前片段）；
+			普通扫描会将纯符号及目标语种直接标记完成，既往批次的同样原样记录也适用此例外，
+			但仍须未命中忽略文本、术语和忽略正则，不能因此把受保护内容重新提交翻译。
+			words 保留源片段，to 固定为准备时的目标语种，不由后续响应原地覆盖。
+			只允许在本批全部扫描完成后调用；新增扫描或切换语言应使用新批次。
+			execute 在全部扫描完成后、读取缓存前调用本方法。仅当已登记区域且内部处理器
+			可以接手整批 group 的请求、回填和收尾时才迁移，否则由普通 list 完成本批翻译。
+		*/
+		_prepareGroups:function(uuid){
+			var batch = translate.nodeQueue[uuid];
+			if(batch == null || batch.list == null || typeof(translate.to) !== 'string' || translate.to.length === 0){
+				return [];
+			}
+			if(Array.isArray(batch.groups)){ return batch.groups; }
+			var protectedTexts = translate.ignore.text.slice(), localTerms = translate.nomenclature.data[translate.language.getLocal()];
+			if(localTerms != null && localTerms[translate.to] != null){
+				protectedTexts = protectedTexts.concat(Object.keys(localTerms[translate.to]));
+			}
+			var pendingNodes = new Set(), blocked = new Set(), queues = [];
+			Object.keys(batch.list).forEach(function(lang){
+				var queue = batch.list[lang];
+				if(queue == null || typeof(queue) !== 'object'){ return; }
+				Object.keys(queue).forEach(function(hash){
+					var item = queue[hash];
+					if(item == null || !Array.isArray(item.nodes)){ return; }
+					queues.push({lang: lang, hash: hash, item: item});
+					item.nodes.forEach(function(target){
+						if(target == null || target.node == null || target.node.nodeType !== 3 ||
+							(target.attribute != null && target.attribute !== '')){ return; }
+						if(typeof(item.type) !== 'undefined'){
+							blocked.add(target.node);
+							return;
+						}
+						pendingNodes.add(target.node);
+					});
+				});
+			});
+			var prepared = [], movedNodes = new Set(), candidates = translate.group._collectGroups(uuid);
+			for(var i = 0; i < candidates.length; i++){
+				var group = candidates[i], hasPending = false, valid = true;
+				for(var j = 0; valid && j < group.nodes.length; j++){
+					var node = group.nodes[j], text = group.words[j].text, data = translate.node.get(node);
+					if(node.nodeValue !== text || blocked.has(node) || (data != null &&
+						(data.whole === false || (typeof(data.originalText) === 'string' && data.originalText !== text)))){
+						valid = false;
+						break;
+					}
+					// 按完整片段检查范围及是否仍需翻译，不依赖普通队列选出的单一主语种。
+					var range = translate.language.translateLanguagesRange;
+					var languages = Object.keys(translate.language.recognition(text).languageArray);
+					if(range.length > 0){
+						valid = languages.every(function(language){
+							return language === translate.to || range.indexOf(language) >= 0;
+						});
+						if(!valid){ break; }
+					}
+					if(!pendingNodes.has(node)){
+						// 原样的目标语种及纯符号可保留为句子上下文，不单独触发翻译。
+						valid = languages.every(function(language){ return language === translate.to; });
+						if(valid && data != null && (typeof(data.resultText) === 'string' || typeof(data.lastTranslateRenderTime) === 'number')){
+							// 普通扫描也会将符号和目标语种记为“完成”；仅允许未命中保护规则的原样上下文。
+							valid = data.originalText === text && data.resultText === text &&
+								!protectedTexts.some(function(value){ return value.trim().length > 0 && text.indexOf(value) >= 0; }) &&
+								!translate.ignore.textRegex.some(function(rule){ return new RegExp(rule.source, rule.flags).test(text); });
+						}
+						continue;
+					}
+					if(data == null || data.originalText !== text ||
+						typeof(data.resultText) === 'string' || typeof(data.lastTranslateRenderTime) === 'number'){
+						valid = false;
+						break;
+					}
+					hasPending = hasPending || languages.some(function(language){ return language !== translate.to; });
+				}
+				if(!valid || !hasPending){
+					continue;
+				}
+				prepared.push({
+					to: translate.to,
+					words: group.words.map(function(word){ return {text: word.text, weight: word.weight}; }),
+					nodes: group.nodes.slice(),
+					layout: translate.group._captureLayout(group.nodes)
+				});
+				group.nodes.forEach(function(node){ movedNodes.add(node); });
+			}
+			// 全部候选检查完成后，再按节点迁移所有语种的任务；不按文本或 hash 删除整项。
+			queues.forEach(function(entry){
+				var targets = entry.item.nodes, changed = false;
+				for(var i = targets.length - 1; i >= 0; i--){
+					var target = targets[i];
+					if(target != null && target.node != null && target.node.nodeType === 3 && movedNodes.has(target.node) &&
+						(target.attribute == null || target.attribute === '')){
+						targets.splice(i, 1);
+						changed = true;
+					}
+				}
+				if(changed && targets.length === 0){
+					delete batch.list[entry.lang][entry.hash];
+					if(Object.keys(batch.list[entry.lang]).length === 0){ delete batch.list[entry.lang]; }
+				}
+			});
+			batch.groups = prepared;
+			return prepared;
+		},
+
+		// reset 后即使再次选择同一目标语种，旧请求也只能结束自身，不能结束新批次。
+		_resetCount:0,
+
+		/*
+			执行同一 uuid 下的所有段落。execute 已按实际请求数登记完成通知数。
+			@param uuid 本次 execute 的标识。
+			@param groups 本次 _prepareGroups 返回的非空数组，所有段落共享目标语种。
+			示例：translate.group._executeGroups(uuid, pendingGroups);
+			在 request.data[uuid].groupBatch.task 单独记录此请求及其 texts、nodes。
+			生命周期的来源语种传空字符串，发给服务端的表单省略 from。
+		*/
+		_executeGroups:function(uuid, groups){
+			var to = groups[0].to, batch = translate.nodeQueue[uuid];
+			var texts = [], nodes = [], pending = new Map();
+			groups.forEach(function(group){
+				texts.push(group.words.map(function(word){ return word.text; }).join(''));
+				group.nodes.forEach(function(node){
+					nodes.push(node);
+					var data = translate.node.get(node);
+					if(data && typeof(data.resultText) !== 'string'){ pending.set(node, data); }
+				});
+			});
+			var task = {executeFinish:0, addtime:Math.floor(Date.now() / 1000), texts:texts, nodes:nodes};
+			translate.request.data[uuid].groupBatch.task = task;
+			translate.listener.execute.renderStartByApiRun(uuid, '', to);
+			translate.lifecycle.execute.translateNetworkBefore_Trigger({uuid:uuid, lang:'', from:'', to:to, texts:texts, nodes:nodes});
+
+			function finish(result, info){
+				if(task.executeFinish){ return; }
+				task.result = result;
+				task.executeFinish = 1;
+				task.stoptime = Math.floor(Date.now() / 1000);
+				// 失败段落原来的待译记录会阻止再次扫描；只释放仍属于本次请求的待译节点。
+				if(result !== 1){
+					pending.forEach(function(data, node){
+						if(translate.node.get(node) === data && typeof(data.resultText) !== 'string'){ translate.node.delete(node); }
+					});
+				}
+				translate.waitingExecute.isAllExecuteFinish(uuid, '', to, result === 1 ? 1 : 0, info, task);
+			}
+			try{
+				var xhr = translate.group._requestGroups(uuid, groups, function(response, context){
+					if(task.executeFinish){ return; }
+					if(translate.nodeQueue[uuid] !== batch || translate.to !== to){
+						finish(2, '页面扫描范围或目标语种已变化');
+						return;
+					}
+					if(response == null || response.result != 1){
+						finish(2, (response && response.info) || 'group 翻译请求失败');
+						return;
+					}
+					// 后端按提交下标返回段落。某一段已被页面修改时，其余段落仍独立回填。
+					var skipped = 0;
+					context.groups.forEach(function(group, i){
+						try{
+							if(!translate.group._renderGroup(group, response.text[i])){ skipped++; }
+						}catch(error){
+							skipped++;
+							translate.log(error);
+						}
+					});
+					finish(skipped ? 2 : 1, skipped ? skipped + ' 个段落未能回填' : '');
+				}, function(xhr){
+					finish(3, 'group 翻译请求失败，HTTP ' + xhr.status + '，' + xhr.requestURL);
+				});
+				if(xhr === null){ finish(3, 'group 翻译请求未发出'); }
+			}catch(error){
+				finish(3, String(error));
+			}
+		},
+
+		/*
+			发送同一批次的所有分组。调用方在每次 execute 中收集完 group 后调用一次。
+			@param uuid 扫描批次标识，仅在本地回调中使用。
+			@param groups _prepareGroups(uuid) 返回的数组，各项的 to 相同。
+			@param func HTTP 200 回调。JSON 响应传入 (responseData, context, xhr)；
+				context.groups[i] 对应 responseData.text[i]，组内的 nodes 供后续回填。
+				非 JSON 响应按现有 send 约定只传回原始正文。
+			@param abnormalFunc 可选的非 200 回调 function(xhr)。
+			@return 已发出的 XMLHttpRequest；批次为空或参数无效时返回 null。
+			示例：translate.group._requestGroups(uuid, pendingGroups, onResponse, onError);
+
+			一个段落对应 text 数组的一项，整个数组只发送一次。表单使用准备时的 to，
+			省略 from 交给服务端识别。普通 list 仍按源语种请求，DOM 节点只存在本地。
+			公共参数、请求头和响应钩子沿用 request.send 的配置及覆盖规则。
+		*/
+		_requestGroups:function(uuid, groups, func, abnormalFunc){
+			if(!Array.isArray(groups) || groups.length === 0 || groups[0] == null ||
+				typeof(func) !== 'function' || (abnormalFunc != null && typeof(abnormalFunc) !== 'function')){
+				return null;
+			}
+			var to = groups[0].to;
+			if(typeof(to) !== 'string' || to.trim().length === 0 || translate.service.name !== 'translate.service' ||
+				typeof(translate.request.api.translate) !== 'string' || translate.request.api.translate.trim().length === 0){
+				return null;
+			}
+			var texts = [];
+			for(var i = 0; i < groups.length; i++){
+				var group = groups[i];
+				if(group == null || group.to !== to || !Array.isArray(group.words) || group.words.length === 0 ||
+					!Array.isArray(group.nodes) || group.nodes.length !== group.words.length){
+					return null;
+				}
+				// words 由 _prepareGroups 创建，每项只有 text 和 weight，按原顺序提交。
+				texts.push({words: group.words});
+			}
+			var data = {to: encodeURIComponent(to), text: encodeURIComponent(JSON.stringify(texts))};
+			var context = {uuid: uuid, to: to, groups: groups.slice()};
+			return translate.request.send(translate.request.api.translate, data, context, func, 'post', true,
+				{'content-type': 'application/x-www-form-urlencoded'}, abnormalFunc, true);
+		},
+
+		/*
+			按接口约定读取一个段落的译文和显示顺序，供后续回填。
+			@param group 本次请求 context.groups[i]，保存原片段与 Text 节点的对应关系。
+			@param item 成功响应中同下标的 responseData.text[i]。
+			@return {texts, order}。texts[j] 属于原节点 group.nodes[j]，可为空串。
+				order[k] 是第 k 个显示位置对应的原节点下标；省略时采用 0,1,... 的原序。
+			示例：原节点 A、B，返回 order:[1,0] 时先显示 B 的译文，再显示 A 的译文。
+		*/
+		_readGroupResult:function(group, item){
+			var texts = item.words.map(function(word){ return word.text; });
+			var order = item.order ? item.order.slice() : group.nodes.map(function(node, index){ return index; });
+			return {texts: texts, order: order};
+		},
+
+		/*
+			在准备请求时记录段落占用的 DOM 位置。nodes 是按原文顺序排列的 Text 数组。
+			每个父节点只记录首末参与节点之间的兄弟序列；即使正文里夹着图片也保留它的位置。
+			ancestry 保存共同容器到文档根的原路径，使回包时能识别整段被移走的情况。
+			这些引用只在本地使用，接口仍只接收 words。
+		*/
+		_captureLayout:function(nodes){
+			var container = nodes[0].parentNode;
+			nodes.forEach(function(node){
+				while(!container.contains(node)){ container = translate.element.getParentNode(container); }
+			});
+			var ancestry = [];
+			for(var node = container; node != null; node = translate.element.getParentNode(node)){ ancestry.push(node); }
+			var ranges = new Map();
+			nodes.forEach(function(node){
+				while(node !== container){
+					var parent = translate.element.getParentNode(node), range = ranges.get(parent);
+					if(!range){ range = {first: node}; ranges.set(parent, range); }
+					range.last = node;
+					node = parent;
+				}
+			});
+			ranges.forEach(function(range){
+				range.children = [];
+				for(var child = range.first; child != null; child = child.nextSibling){
+					range.children.push(child);
+					if(child === range.last){ break; }
+				}
+			});
+			return {container: container, ancestry: ancestry, ranges: ranges};
+		},
+
+		// 仅比较这段连续的原生兄弟，父节点的其他段落可以独立增删或调序。
+		_matchesOrder:function(parent, children){
+			return children.every(function(child, i){
+				return translate.element.getParentNode(child) === parent && (i === 0 || children[i-1].nextSibling === child);
+			});
+		},
+
+		/*
+			按目标叶节点顺序，求每层行内标签需要怎样移动。返回兄弟调序列表，或 null。
+			例如 <a><b>甲</b>乙</a>丙 可以整体移动 a，也可在 a 内交换甲乙；
+			若要求甲、丙、乙交错，则同一 a 必须被拆成两份，放弃本段回填以保留链接身份。
+			不会把段落外的内容或夹在正文里的图片、控件随译文挪走。
+		*/
+		_planOrder:function(group, order){
+			var layout = group.layout, branches = new Map(), plans = [];
+			for(var i = 0; i < order.length; i++){
+				for(var node = group.nodes[order[i]]; node !== layout.container; node = translate.element.getParentNode(node)){
+					var parent = translate.element.getParentNode(node), branch = branches.get(parent);
+					if(!branch){
+						branch = {order: [], seen: new Set()};
+						branches.set(parent, branch);
+					}
+					if(branch.order[branch.order.length-1] === node){ continue; }
+					if(branch.seen.has(node)){ return null; }
+					branch.seen.add(node);
+					branch.order.push(node);
+				}
+			}
+			// 只有完整属于本段的分支才能跨兄弟移动；检查包含的各层，遇到未参与的子树就停止。
+			var isWhole = function(node){
+				if(node.nodeType === 3){ return true; }
+				var branch = branches.get(node);
+				return branch != null && branch.order.length === node.childNodes.length && branch.order.every(isWhole);
+			};
+			for(var entry of branches){
+				var parent = entry[0], branch = entry[1], source = layout.ranges.get(parent).children;
+				var changed = source.filter(function(child){ return branch.seen.has(child); });
+				if(changed.every(function(child, i){ return child === branch.order[i]; })){ continue; }
+				// 已就位的前后缀不需要移动，尤其可能属于跨段的同一个行内标签。
+				var first = 0, last = changed.length - 1;
+				while(changed[first] === branch.order[first]){ first++; }
+				while(changed[last] === branch.order[last]){ last--; }
+				var before = changed.slice(first, last+1);
+				if(!translate.group._matchesOrder(parent, before) || !before.every(isWhole)){ return null; }
+				plans.push({parent: parent, before: before, after: branch.order.slice(first, last+1)});
+			}
+			return plans;
+		},
+
+		/*
+			移动一段连续的原节点。anchor 是这段之后的兄弟，位于末尾时为 null。
+			监听已启动时，insertBefore 会产生移除和插入通知。仅过滤此次移动本身，
+			将原本已排队的网页变化以及移动期间的其他变化交回同一个 observer 的回调。
+		*/
+		_setOrder:function(parent, children, anchor){
+			var observer = translate.listener.isStart && translate.listener.observer;
+			var pending = [];
+			for(var i = children.length - 1; i >= 0; i--){
+				var child = children[i];
+				if(child.nextSibling !== anchor){
+					if(observer){ pending = pending.concat(observer.takeRecords()); }
+					parent.insertBefore(child, anchor);
+					if(observer){
+						var external = observer.takeRecords().filter(function(record){
+							if(record.type !== 'childList' || record.target !== parent){ return true; }
+							var added = record.addedNodes, removed = record.removedNodes;
+							return !(added.length + removed.length === 1 && (added[0] === child || removed[0] === child));
+						});
+						pending = pending.concat(external);
+					}
+				}
+				anchor = child;
+			}
+			if(pending.length > 0){
+				if(!observer.groupPending){
+					observer.groupPending = [];
+					Promise.resolve().then(function(){
+						if(observer.groupPending && translate.listener.isStart && translate.listener.observer === observer){
+							translate.listener.callback([], observer);
+						}
+					});
+				}
+				observer.groupPending = observer.groupPending.concat(pending);
+			}
+		},
+
+		// 保留实际调过序的兄弟段，直到 reset。请求批次可能在用户切换语言前就已回收。
+		_orderHistory:[],
+
+		/*
+			将一个成功响应中的段落写回原 DOM。例：_renderGroup(context.groups[i], response.text[i])。
+			texts[j] 始终写入原 Text[j]；order 只改变显示顺序。先检查整段，再开始写入。
+			返回 true 表示完成；页面已更换目标语种、修改原段，或新顺序需要拆开标签时返回 false。
+		*/
+		_renderGroup:function(group, item){
+			var layout = group.layout;
+			if(translate.to !== group.to || !layout.ancestry.every(function(node, i, path){
+				return translate.element.getParentNode(node) === (path[i+1] || null);
+			})){ return false; }
+			for(var entry of layout.ranges){
+				if(!translate.group._matchesOrder(entry[0], entry[1].children)){ return false; }
+			}
+			// 等待响应时网页可能撤销登记或改变忽略规则。任一片段已退出，就保留整段当前内容。
+			var checked = new Set();
+			if(!group.nodes.every(function(node, i){
+				if(node.nodeValue !== group.words[i].text || !translate.group.inGroup(node) ||
+					translate.ignore.isIgnore(node, {node: node, attribute: ''})){ return false; }
+				for(var parent = node.parentElement; parent && !checked.has(parent); parent = parent.parentElement){
+					if(translate.group._hasIgnoreAttribute(parent)){ return false; }
+					checked.add(parent);
+				}
+				return true;
+			})){ return false; }
+			var result = translate.group._readGroupResult(group, item);
+			var reordered = result.order.some(function(index, position){ return index !== position; });
+			var plans = reordered ? translate.group._planOrder(group, result.order) : [];
+			if(plans === null){ return false; }
+			plans.forEach(function(plan){
+				translate.group._setOrder(plan.parent, plan.after, plan.before[plan.before.length-1].nextSibling);
+				translate.group._orderHistory.push(plan);
+			});
+			group.nodes.forEach(function(node, i){
+				var data = translate.node.get(node) || {};
+				data.attribute = '';
+				data.originalText = group.words[i].text;
+				data.whole = true;
+				data.resultText = result.texts[i];
+				// 普通扫描可能跳过了空白片段；按已有节点历史格式补齐本地记录。
+				data.translateTexts = data.translateTexts || {};
+				data.translateResults = data.translateResults || {};
+				data.lastTranslateRenderTime = Date.now();
+				translate.node.set(node, data);
+				if(node.nodeValue !== data.resultText){ node.nodeValue = data.resultText; }
+			});
+			return true;
+		},
+
+		/*
+			登记一个启用 group 的区域；成功返回 true，参数无效则不修改配置并返回 false。
+			@param element 一个真实 Element，区域根自身及通过过滤的后代参与分组。
+			@param ignoreFunction 可选的 function(element)；省略或为 null 时，保存一个
+			                      默认返回 true 的函数。其他非函数值视为无效参数。
+
+			ignoreFunction 的参数是当前被判断的后代 Element，不是 Text 节点。
+			只有明确返回 false 才排除该子元素及其整棵子树；返回 true 表示允许。
+			注意这里 false 表示忽略，与 translate.ignore.class 的条件函数含义相反。
+			登记根自身不交给回调判断，其直接文字默认允许。回调对区域内的后代
+			生效，并同时影响 inGroup 和 analyze；这是区域过滤，不修改全局 ignore。
+
+			同一个根再次登记会更新已有记录的回调，不重复追加，避免旧的默认允许
+			配置绕过新过滤。不同区域可重叠，只要某个区域允许完整祖先路径即可参与；
+			因此也可以单独登记内层区域，使其重新启用 group。全局 ignore 仍照常生效。
+			判断不缓存，后续 DOM 或回调条件改变会立即反映；回调可能被多次调用，
+			应只用于判断，避免修改 DOM。回调抛出的异常原样向调用方传播。
+		*/
+		addElements:function(element, ignoreFunction){
+			if(element == null || element.nodeType !== 1 || typeof(element.contains) !== 'function' || typeof(element.getAttribute) !== 'function'){
+				translate.log('translate.group.addElements 的 element 参数必须是一个 DOM Element，此次未登记。');
+				return false;
+			}
+			if(ignoreFunction == null){
+				ignoreFunction = function(element){return true;};
+			}else if(typeof(ignoreFunction) !== 'function'){
+				translate.log('translate.group.addElements 的 ignoreFunction 参数必须是 function，此次未登记。');
+				return false;
+			}
+			var elements = translate.group.elements;
+			if(!Array.isArray(elements)){
+				translate.log('translate.group.elements 必须是配置对象数组，请使用 addElements 登记区域。');
+				return false;
+			}
+			for(var i = 0; i < elements.length; i++){
+				if(elements[i] != null && elements[i].element === element){
+					elements[i].ignoreFunction = ignoreFunction;
+					return true;
+				}
+			}
+			elements.push({element: element, ignoreFunction: ignoreFunction});
+			return true;
+		},
+
+		/*
+			判断 element 是否属于 elements 中登记的任一区域，返回布尔值。
+			除 Element 外，也接受 Text 节点，便于外部扫描文本时直接判断归属。
+			Text 使用其父元素参与过滤；回调从区域根下的第一层祖先依次判断到目标
+			元素，任一层返回 false 即排除这一条路径，不能通过孙元素返回 true 绕过。
+			根自身和它的直接 Text 不调用回调。多个区域中有一条完整允许的路径，
+			即可返回 true；在某个区域被排除，只影响该区域，不阻止其他区域独立登记。
+			没有登记区域、传入 null/undefined 或其他类型时，返回 false。
+			每次按当前 DOM 的 contains 关系判断，不缓存；节点移动、移除或重新
+			登记区域后会立即反映新关系。脱离 document 的区域自身仍可正常判断。
+		*/
+		inGroup:function(element){
+			if(element == null || (element.nodeType !== 1 && element.nodeType !== 3) || typeof(element.contains) !== 'function'){
+				return false;
+			}
+			var elements = translate.group.elements;
+			if(elements == null || typeof(elements.length) !== 'number'){
+				return false;
+			}
+			for(var i = 0; i < elements.length; i++){
+				var entry = elements[i];
+				var root = entry == null ? null : entry.element;
+				// 忽略集合中的空项和无效配置，避免一个无效配置影响其余区域。
+				if(root == null || root.nodeType !== 1 || typeof(root.contains) !== 'function'){
+					continue;
+				}
+				if(root === element){
+					return true;
+				}
+				if(!root.contains(element)){
+					continue;
+				}
+
+				// 先收集完整路径，再从外向内执行回调；父元素被拒绝后不再判断其后代。
+				var path = [];
+				var current = element.nodeType === 3 ? element.parentNode : element;
+				while(current != null && current !== root){
+					path.push(current);
+					current = translate.element.getParentNode(current);
+				}
+				var allowed = true;
+				if(typeof(entry.ignoreFunction) === 'function'){
+					for(var pi = path.length - 1; pi >= 0; pi--){
+						if(entry.ignoreFunction(path[pi]) === false){
+							allowed = false;
+							break;
+						}
+					}
+				}
+				if(allowed){
+					return true;
+				}
+			}
+			return false;
+		},
+
+		/*
+			分析一个 Element 内的正文，返回 [{text: '原文', weight: 0或1}, ...]。
+			可直接分析尚未登记的元素；位于已登记区域内的文字，同时遵循该区域的
+			ignoreFunction。直接传入被过滤的子元素也不能绕过规则。完全不属于任何
+			登记区域的文字仍可独立提取。无效参数或没有可提取文本时返回空数组。
+
+			例如 <div><b>我们</b>是<b>全世界</b>最好的</div> 返回：
+			[
+				{text: '我们', weight: 1}, {text: '是', weight: 0},
+				{text: '全世界', weight: 1}, {text: '最好的', weight: 0}
+			]
+
+			文本与回填约定：
+			1. 按 DOM 顺序，每个非空 Text 节点对应一项；不把相邻同权重的项合并，
+			   不重复提取嵌套元素的 textContent，也不提取 title/alt/placeholder 等属性。
+			2. text 保留 nodeValue 原文，包含首尾空格、纯空格节点、换行和缩进；
+			   不 trim、不补空格。回填方遍历时应采用相同的节点筛选和顺序。
+			3. 翻译时把整个数组作为上下文，返回数组须保留长度、顺序及 weight；
+			   译文可带空格或为空字符串，再由调用方一项对应一个原 Text 节点写回。
+
+			权重约定：
+			1. 传入元素作为本次分析的基准，其直接文本默认 weight: 0。
+			2. 后代 b/strong/em/span/a 等独立行内标签中的文本为 weight: 1；
+			   嵌套行内标签继承 1，不按嵌套深度累加，也不只限于加粗标签。
+			3. div/p/section 等块级容器本身不提高权重，其内部独立行内标签仍为 1。
+			   此处按 HTML 标签区分容器，不读取 CSS，不推断最终视觉强调程度。
+
+			忽略规则：
+			跳过注释及脚本、样式、模板、嵌入文档等非正文子树；hidden、
+			translate="no"、notranslate 的区域也跳过，包括本次根元素的祖先设置。
+			正文 Text 另外遵循现有 translate.ignore.tag/class/id 及其条件函数。
+			区域 ignoreFunction 返回 false 只是退出 group；其他翻译流程仍按各自规则
+			决定是否翻译，本方法不为它设置全局忽略标记。
+			本方法不改写 DOM 标签和文字、不发请求；ignore 的自定义条件函数仍会
+			按既有 isIgnore 接口执行。CSS 隐藏、伪元素和 iframe 内部正文不在提取范围。
+		*/
+		analyze:function(element){
+			var result = [];
+			if(element == null || element.nodeType !== 1 || typeof(element.getAttribute) !== 'function'){
+				return result;
+			}
+
+			// 仅剔除非正文和显式禁止翻译的子树；普通块级容器仍须向内遍历。
+			var excludedTags = /^(script|style|link|meta|template|noscript|iframe|object|embed|canvas|svg|math)$/;
+			var blockTags = /^(html|body|address|article|aside|blockquote|caption|center|dd|details|dialog|dir|div|dl|dt|fieldset|figcaption|figure|footer|form|h[1-6]|header|hgroup|hr|legend|li|main|menu|nav|ol|p|search|section|summary|table|tbody|td|tfoot|th|thead|tr|ul)$/;
+			var isExcluded = function(node){
+				return excludedTags.test(node.nodeName.toLowerCase()) || translate.group._hasIgnoreAttribute(node);
+			};
+
+			// 单独分析子元素时，也必须遵守其祖先上已声明的隐藏/不翻译规则。
+			var ancestor = element;
+			while(ancestor != null && ancestor.nodeType === 1){
+				if(isExcluded(ancestor)){
+					return result;
+				}
+				ancestor = translate.element.getParentNode(ancestor);
+			}
+
+			// 使用显式栈做深度优先遍历，避免层级很深的网页耗尽递归调用栈。
+			var stack = [{node: element, weight: 0}];
+			while(stack.length > 0){
+				var item = stack.pop();
+				var node = item.node;
+				if(node.nodeType === 3){
+					// 只过滤几何上位于登记区域内的文字，保留区域外独立 analyze 的能力。
+					var entries = translate.group.elements;
+					var inRegisteredArea = false;
+					if(entries != null && typeof(entries.length) === 'number'){
+						for(var gi = 0; gi < entries.length; gi++){
+							var groupRoot = entries[gi] == null ? null : entries[gi].element;
+							if(groupRoot != null && groupRoot.nodeType === 1 && typeof(groupRoot.contains) === 'function' && groupRoot.contains(node)){
+								inRegisteredArea = true;
+								break;
+							}
+						}
+					}
+					if(inRegisteredArea && !translate.group.inGroup(node)){
+						continue;
+					}
+					// 正文使用空字符串 attribute，与原扫描流程一致，供条件忽略函数判断。
+					if(node.nodeValue.length > 0 && !translate.ignore.isIgnore(node, {node: node, attribute: ''})){
+						result.push({text: node.nodeValue, weight: item.weight});
+					}
+					continue;
+				}
+				if(node.nodeType !== 1 || isExcluded(node)){
+					continue;
+				}
+
+				var weight = item.weight;
+				if(node !== element && !blockTags.test(node.nodeName.toLowerCase())){
+					weight = 1;
+				}
+				// group 过滤在 Text 处判断，避免剪掉被外层过滤、却另行登记允许的内层区域。
+				// 逆序入栈，出栈时即为页面原有的从前到后顺序；每个节点只入栈一次。
+				for(var i = node.childNodes.length - 1; i >= 0; i--){
+					stack.push({node: node.childNodes[i], weight: weight});
+				}
+			}
+			return result;
+		}
+	},
+	/*js translate.group end*/
+
 	//翻译时忽略的一些东西，比如忽略某个tag、某个class等
 	ignore:{
 		tag:['style', 'script', 'link', 'pre', 'code'],
@@ -1498,12 +2527,7 @@ var translate = {
 
 			var parentNode = currentElement;
 
-			//为自定义忽略 function 传入参数进行的整理
-			currentElement.element = currentElement;
-			currentElement.attribute = data.attribute;
-			currentElement.node = data.node;
-			
-			var maxnumber = 100;	//最大循环次数，避免死循环
+			var maxnumber = 300;	//最大循环次数，避免死循环
 			while(maxnumber-- > 0){
 				if(parentNode == null || typeof(parentNode) == 'undefined'){
 					//没有父元素了
@@ -1515,8 +2539,8 @@ var translate = {
 				var nodename = translate.element.getNodeName(parentNode).toLowerCase(); //tag名字，小写
 				if(nodename.length > 0){
 					//有nodename
-					if(nodename == 'body' || nodename == 'html' || nodename == '#document'){
-						//上层元素已经是顶级元素了，那肯定就不是了
+					if(nodename == '#document'){
+						//已到文档节点，结束祖先忽略规则检查
 						return false;
 					}
 					if(translate.ignore.tag.indexOf(nodename) > -1){
@@ -1534,13 +2558,17 @@ var translate = {
 					}
 					//console.log('className:'+typeof(classNames));
 					//console.log(classNames);
-					classNames = classNames.trim().split(' ');
+					classNames = classNames.trim().split(/[\t\n\f\r ]+/);
 					for(var c_index = 0; c_index < classNames.length; c_index++){
 						if(classNames[c_index] != null && classNames[c_index].trim().length > 0){
 							//有效的class name，进行判断
 							if(translate.ignore.class.data.indexOf(classNames[c_index]) > -1){
 								//发现ignore.class 当前是处于被忽略的 class, 在判定它的 conditionFunction 是否正常
 								if(typeof(translate.ignore.class.conditionFunction[classNames[c_index]]) === 'function'){
+									//为自定义忽略 function 传入参数进行的整理
+									currentElement.element = currentElement;
+									currentElement.attribute = data.attribute;
+									currentElement.node = data.node;
 									return translate.ignore.class.conditionFunction[classNames[c_index]](currentElement, data);
 								}else{
 									return true;	
@@ -1560,7 +2588,7 @@ var translate = {
 				}
 
 				//赋予判断的元素向上一级
-				parentNode = parentNode.parentNode;
+				parentNode = translate.element.getParentNode(parentNode);
 			}
 
 			return false;
@@ -1720,7 +2748,7 @@ var translate = {
 				translate.nomenclature.data[from] = new Array();
 			}
 			if(typeof(translate.nomenclature.data[from][to]) == 'undefined'){
-				translate.nomenclature.data[from][to] = new Array();
+				translate.nomenclature.data[from][to] = {};
 			}
 			
 			//将properties进行分析
@@ -1825,8 +2853,8 @@ var translate = {
 		        // 当找到 key的文字时继续查找
 		        while (pos !== -1) {
 		            positions.push(pos);
-		            // 从当前位置的下一个字符开始继续查找
-		            pos = text.indexOf(nomenclatureKey, pos + 1);
+		            // 从当前命中术语的末尾继续查找，避免重叠匹配
+		            pos = text.indexOf(nomenclatureKey, pos + nomenclatureKey.length);
 		        }
 		        // 遍历所有找到的位置，判断是否是已经自定义术语替换后的，如果全部都是替换后的，那么就不需要继续替换了，直接 return 退出，避免重复替换。
 		        //但是如果只要有一次是没有被替换的，那么都会往下执行，可能会存在重复替换。
@@ -2086,7 +3114,7 @@ var translate = {
 			//console.log(properties)
 			//将properties进行分析
 			//按行拆分
-			var line = properties.split('\n');
+			var line = properties.split(/\r?\n/);
 			//console.log(line)
 
 			//计算前10行，判定当前配置文件的行开头缩进方式
@@ -2170,7 +3198,7 @@ var translate = {
 					return;
 				}
 				var obj = await translate.storage.IndexedDB.get('hash_'+hash);
-				if(typeof(obj) == 'undefined' && obj == null){
+				if(typeof(obj) == 'undefined' || obj == null){
 					obj = {
 						originalText:originalText
 					};
@@ -2204,7 +3232,7 @@ var translate = {
 					//text = text + '\n' + originalText + '='+data[i].value.english.replace(/\n/g, "\\n").replace(/\t/g, "\\t");
 
 			    	//如果翻译结果不存在，可能是同语种本身就没有翻译，忽略就好了 （因为有个本地语种也强制翻译的能力，所以同语种也放行，在这里进行一次结果判断，免得遗漏同语种也翻译的情况）
-					if(typeof(data[i].value) === 'undefined' || typeof(data[i].value[to]) === 'undefined' || data[i].value[to] === null || data[i].value[to].trim().length === 0){
+					if(data[i].value == null || typeof(data[i].value[to]) !== 'string' || data[i].value[to].trim().length === 0){
 						continue;
 					}
 
@@ -2216,10 +3244,20 @@ var translate = {
 				const blob = new Blob([text], { type: "text/plain" });
 				const url = URL.createObjectURL(blob);
 				const link = document.createElement("a");
-				link.href = url;
-				link.download = to+".txt";
-				link.click();
-				URL.revokeObjectURL(url);
+				try{
+					link.href = url;
+					link.download = to+".txt";
+					link.style.display = "none";
+					(document.body || document.documentElement).appendChild(link);
+					link.click();
+				}finally{
+					setTimeout(function(){
+						if(link.parentNode){
+							link.parentNode.removeChild(link);
+						}
+						URL.revokeObjectURL(url);
+					}, 100);
+				}
 			},
 			/*js translate.offline.fullExtract.export end*/
 
@@ -2236,28 +3274,103 @@ var translate = {
 		translate.autoDiscriminateLocalLanguage = true;
 	},
 	/*
-		待翻译的页面的node队列
-		一维：key:uuid，也就是execute每次执行都会创建一个翻译队列，这个是翻译队列的唯一标识。   
-			 value:
-				k/v 
-		二维：对象形态，具体有：
-			 key:expireTime 当前一维数组key的过期时间，到达过期时间会自动删除掉这个一维数组。如果<0则代表永不删除，常驻内存
-			 value:list 从DOM中自动识别出的语言文本及节点数据，按照语种进行了划分，每个语种便是其中的一项。
-		三维：针对二维的value，  key:english、chinese_simplified等语种，这里的key便是对value的判断，取value中的要翻译的词是什么语种，对其进行了语种分类    value: k/v
-		四维：针对三维的value，  key:要翻译的词（经过语种分割的）的hash，   value: node数组
-		五维：针对四维的value，  这是个对象， 其中
-				original: 是三维的key的hash的原始文字， node 元素中的原始文字（可能是node元素整个内容，也可能是被分割出的某一块内容，比如中英文混合时单独提取中文）
-				cacheHash: 如果翻译时匹配到了自定义术语库中的词，那么翻译完后存入到缓存中时，其缓存的翻译前字符串已经不是original，而是匹配完术语库后的文本的hash了。所以这里额外多增加了这个属性。如果匹配了术语库，那这里就是要进行缓存的翻译前文本的hash，如果未使用术语库，这里就跟其key-hash 相同。
-				translateText: 针对 original 的经过加工过的文字，比如经过自定义术语、以及其他处理操作后的，待进行文本翻译的文字。
-				nodes: 有哪些node元素中包含了这个词，都会在这里记录
-		六维：针对五维的 nodes，将各个具体的 node 以及 其操作的 attribute 以数组形式列出
-		七维：针对六维列出的nodes数组，其中包含：
-				node: 具体操作的node元素
-				attribute: 也就是翻译文本针对的是什么，是node本身（nodeValue），还是 node 的某个属性，比如title属性，这则是设置为 "title"。如果这里不为空，那就是针对的属性操作的。 如果这里为空或者undefined ，那就是针对node本身，也就是 nodeValue 的字符串操作的
-				beforeText: node元素中进行翻译结果赋予时，额外在翻译结果的前面加上的字符串。其应用场景为，如果中英文混合场景下，避免中文跟英文挨着导致翻译为英语后，连到一块了。默认是空字符串 ''
-				afterText:  node元素中进行翻译结果赋予时，额外在翻译结果的后面加上的字符串。其应用场景为，如果中英文混合场景下，避免中文跟英文挨着导致翻译为英语后，连到一块了。默认是空字符串 ''
+		页面翻译任务按 uuid 保存的批次记录，对应 translate.nodeQueue[uuid]。
+		当前批次包含 expireTime、list 和 whileNodes 创建的 scan；group 准备后另有 groups 队列。
+		scan 记录各次顶层调用的范围、完成状态、节点首遇快照及扫描事件顺序。
 
-		生命周期： 当execute()执行时创建，  当execute结束（其中的所有request接收到响应并渲染完毕）时销毁（当前暂时不销毁，以方便调试）
+		list 与 scan 是两份用途独立的数据：list 保存经过忽略判断、术语处理、
+		语种拆分后需要翻译的任务；scan 保存扫描遇到的节点、当时的文本及结构顺序。
+		它们可以由同一次 whileNodes 遍历产生，内部可以引用同一个真实 DOM 节点。
+		放在同一 uuid 下是为了关联本次任务、统一管理生命周期。已登记的区域使用 scan 生成 group 候选。
+
+		一维：key 为 uuid，即一次 execute 翻译任务的标识，value 为该批次的记录。
+			现有实现多处使用 new Array() 承载命名属性，不能将各层都视为顺序数组。
+		二维：批次的字段如下：
+			expireTime：过期时间，单位为毫秒时间戳，普通扫描创建时默认为当前时间加两分钟。
+				非负值由 recycle 定期检查并回收；负值表示免于自动回收，仍可被 reset 清空。
+			list：现有翻译队列，按源语种和文本 hash 组织，结构见下方三至七维。
+			scan：通用扫描记录，与 list 同级；scopes 保存范围，snapshots 保存节点首遇快照。
+			groups：_prepareGroups 在全部扫描完成后创建的独立 group 队列，与 list、scan 同级。
+				字段不存在表示尚未准备；[] 表示已准备但没有合格分组，同批次不重复迁移。
+				每项结构为 {to, words, nodes}，详见下方；不是普通 list 的字符串翻译项。
+		三维：仅针对 list，key 为源语种，如 english、chinese_simplified。
+		四维：针对 list[lang]，普通翻译项的 key 为入队文本的 hash，value 为一个翻译项，
+			不是直接的节点数组；节点数组保存在该翻译项的 nodes 字段中。
+		五维：普通翻译项 list[lang][hash] 的字段如下：
+			original：此项实际入队的文本片段，可能已经经过术语处理、忽略文本切分或语种拆分，
+				不保证等于整个 Text 节点，也不保证是未经处理的页面原文。
+			translateText：此项实际提交翻译的文本，普通翻译项为字符串。
+			cacheHash：execute 在查询缓存时补写的缓存键；original 与 translateText 相同时
+				复用当前项的 hash，否则使用 translateText 的 hash，刚入队时可能尚未设置。
+			nodes：该文本项对应的回填目标数组；普通翻译项的多个目标共用同一个字符串译文。
+		六维：针对 nodes，每项保存一个回填目标，即 list[lang][hash].nodes[index]。
+		七维：每个回填目标的字段如下：
+			node：真实目标节点，可以是 Text、真实 Attr，或用于实时 value 的 input/textarea 元素。
+			attribute：为空或 undefined 时操作目标节点的 nodeValue；真实 Attr 同样使用空值，
+				所以 attribute 为空也可能是在翻译元素属性。非空时表示操作元素的指定属性，
+				其中 input/textarea 的 'value' 使用实时 .value，而非旧的 HTML value Attr。
+			beforeText：回填时追加在译文之前的文字，默认空字符串，用于补充必要的分隔等。
+			afterText：回填时追加在译文之后的文字，默认空字符串。
+
+		已有的受控 wholeContext 项通过 type:'wholeContext' 区分，translateText 为字符串数组，
+		与 nodes 按下标对应，使用独立 hash 命名空间；该辅助入口尚未接入自动扫描和完整翻译链路。
+		它与下方规划的通用 scan 记录是不同结构，不能将其分段目标当作普通共享译文目标。
+
+		groups[index] 的字段（仅在 _prepareGroups 显式调用后存在）：
+			不设置 from：同组及同一 Text 均可混合多种语言，由后端对完整句子自动识别。
+			to：准备时固定的目标语种，如 english，不随之后 translate.to 的变化而变化。
+			words：[{text: 原片段, weight: 0或1}, ...]，保留空白，供后续包装为 {words} 请求。
+			nodes：[Text, ...]，是原生节点数组，nodes[i] 与 words[i] 对应；不是普通 list 的目标对象。
+				只在浏览器保存，不提交接口；相同文字的不同 Text 不合并。
+			layout：准备请求时保存的共同容器、祖先路径和各层兄弟序列，用于响应回填及安全调序。
+			迁入 groups 的正文目标会从本批 list 中按节点引用迁出；同文本的其他节点及属性仍保留。
+			execute 仅为已登记区域且有完整 group 处理器的批次调用 _prepareGroups。
+			groups 随批次一起回收或清空；没有登记区域时，普通请求仍按源语种生成。
+
+		scan 结构（范围、节点快照和扫描事件均由 whileNodes 记录）：
+			{
+				scopes: [
+					{
+						root: 扫描根节点,
+						events: [
+							{type: 'enter', snapshot: 元素快照},
+							{type: 'text', snapshot: 文本快照},
+							{type: 'leave', snapshot: 元素快照}
+						],
+						complete: false
+					}
+				],
+				snapshots: new Map()
+			}
+			scopes：数组，每次顶层调用 whileNodes 保存一个扫描范围；递归子节点沿用该范围。
+				相同或互相包含的顶层范围仍各自保留完整事件，不能在记录时跳过重复节点的事件。
+			scopes[index] 的字段：
+				root：本次顶层调用传入的真实 Node，后续分析应据此限定范围。
+				events：按实际扫描顺序追加的事件数组，元素结构为 {type, snapshot}，说明见下一层。
+				complete：初始为 false，顶层扫描执行到末尾后置为 true；异常或提前退出时保持 false，
+					此范围的事件可能不完整，不能将其视为一次完整扫描。
+			scopes[index].events[index] 的字段（snapshot 属于事件，不是 scope 的直接属性）：
+				type：'enter' 为进入容器；'text' 为遇到一个 Text；'leave' 为正常完成该容器扫描。
+					Element、Document、DocumentFragment/ShadowRoot 对应 enter/leave；Text 只有 text。
+				snapshot：引用 snapshots 中该节点的同一份快照；enter 和 leave 复用容器快照，
+					text 引用对应的文本快照，不复制 DOM 节点，也不按文字反查节点。
+			snapshots：Map，key 为真实 DOM 节点，value 为该节点在本批次首次遇到时的快照。
+				记录 nodeType 为 1、3、9、11 的节点；注释及 Attr 不进入这些结构事件，
+				属性翻译继续使用现有 list。快照保存以下字段：
+				node：真实节点引用；文字相同的不同节点仍有各自的快照。
+				nodeType：节点类型编号，例如 Text 为 3。
+				nodeName：当时的原生节点名称，例如 DIV、#text，不另行转换大小写。
+				parent：当时的 parentNode 引用，无父节点为 null；节点随后移动时不更新此记录。
+				text：Text 当时的 nodeValue，其他类型为 null；保留空字符串、空格、换行和缩进。
+					在该节点本次原有处理之前保存，这是当时的节点文本，不保证为源语原文；
+					节点此前已翻译时，这里也可能是译文。相同 uuid 内再次遇到时复用快照，
+					不以新值覆盖，但仍在对应范围中追加事件。
+			scan 不依赖 group 是否启用，记录空白及被忽略区域也不表示这些内容需要翻译。
+			它是包含 DOM 引用和 Map 的运行时记录，不作为接口参数或浏览器持久缓存内容。
+
+		生命周期：普通批次在 whileNodes 首次扫描时创建；空扫描等路径也可能补建空 list。
+			execute 请求及渲染结束后，当前不立即销毁批次，由 recycle 按过期时间定期回收。
+			reset()、setDocuments() 会清空整个 nodeQueue；scan 随所属批次一起回收。
 	*/
 	nodeQueue:{},
 	//指定要翻译的元素的集合,可传入一个元素或多个元素
@@ -2277,6 +3390,8 @@ var translate = {
 				if(typeof(documents[i]) === 'undefined' || documents[i] === null){
 					//这个元素不存在，从这里面删除掉
 					 documents.splice(i, 1);
+					// 删除后，后面的元素前移到当前下标，下一轮仍需检查这个位置。
+					i--;
 				}
 			}
 
@@ -2530,6 +3645,10 @@ var translate = {
 			translate.listener.config = { attributes: true, childList: true, subtree: true, characterData: true, attributeOldValue:true, characterDataOldValue:true };
 			// 当观察到变动时执行的回调函数
 			translate.listener.callback = function(mutationsList, observer) {
+				if(observer && observer.groupPending){
+					mutationsList = observer.groupPending.concat(mutationsList);
+					delete observer.groupPending;
+				}
 				var documents = []; //有变动的元素
 				//console.log('--------- lisetner 变动');
 				//console.log(mutationsList);
@@ -2598,7 +3717,9 @@ var translate = {
 							//判断是否是 translate.element.tagAttribute 自定义翻译属性的
 							var divTagAttribute = translate.element.tagAttribute[nodeNameLowerCase];
 							//console.log('divTagAttribute:'+divTagAttribute);
-							if(typeof(divTagAttribute) !== 'undefined' && divTagAttribute.attribute.indexOf(mutation.attributeName) > -1 && divTagAttribute.condition(mutation.target)){
+							// 自定义属性的 condition 可省略，与首次扫描一致，省略时默认允许。
+							// 仍先校验标签配置和属性名单，已提供的条件函数继续决定是否处理本次变化。
+							if(typeof(divTagAttribute) !== 'undefined' && divTagAttribute.attribute.indexOf(mutation.attributeName) > -1 && (typeof(divTagAttribute.condition) === 'undefined' || divTagAttribute.condition(mutation.target))){
 								//是自定义翻译这个属性的，以及判定是否达到翻译条件
 								//条件满足，允许翻译
 							}else{
@@ -2800,7 +3921,8 @@ var translate = {
 			}
 			if (originalText.substr(originalText.length - 1, 1) === ' ') {
 				//console.log('最后一个字符是空格');
-				if(resultText.substr(0, 1) != ' '){
+				//检查译文最后一个字符，避免把前空格误当成尾空格，或重复补上已有的尾空格。
+				if(resultText.substr(resultText.length - 1, 1) != ' '){
 					//翻译结果的最后一个字符不是空格，那么补上
 					resultText = resultText + ' ';
 				}
@@ -3075,14 +4197,16 @@ var translate = {
 			@param to 翻译为的语种
 			@param result 本次网络请求的结果， 1成功， 0失败。  网络不通，翻译结果返回result非1都是记入0
 			@param info 如果result为0，这里是失败信息
+			@param groupRequest 可选。仅 group 请求传入自身的请求记录，以便读取 texts、nodes。
+				普通请求仍通过 from 和 to 查日志，包括 from 为空字符串的普通任务。
 		*/
-		isAllExecuteFinish:function(uuid, from, to, result, info){
+		isAllExecuteFinish:function(uuid, from, to, result, info, groupRequest){
 
 			translate.listener.execute.renderFinishByApiRun(uuid, from, to);
 
 			//通过 uuid、from 取得本次翻译相关的 texts、nodes , 触发 translateNetworkAfter_Trigger 钩子
 			//获取请求日志
-			var requestData = translate.request.data[uuid].list[from][to];
+			var requestData = groupRequest || translate.request.data[uuid].list[from][to];
 			translate.lifecycle.execute.translateNetworkAfter_Trigger({
 				uuid: uuid,
 				from: from,
@@ -3092,6 +4216,18 @@ var translate = {
 				result: result,
 				info: info
 			});
+			if(groupRequest){
+				// 钩子已取得本次请求的 texts、nodes；长期请求日志只保留时间和结果。
+				delete groupRequest.nodes;
+				delete groupRequest.texts;
+			}
+
+			// 混合批次按实际到达的结束通知计数。普通成功通知会延迟 5ms，
+			// 此时其 executeFinish 可能早已为 1，不能据此提前触发整批完成。
+			var groupBatch = translate.request.data[uuid].groupBatch;
+			if(groupBatch && (--groupBatch.pending !== 0 || groupBatch.resetCount !== translate.group._resetCount)){
+				return;
+			}
 
 			//console.log('uuid:'+uuid+', from:'+from+', to:'+to);
 			for(var lang in translate.translateRequest[uuid]){
@@ -3112,7 +4248,12 @@ var translate = {
 			translate.lifecycle.execute.renderFinish_Trigger(uuid, to);
 
 			//都执行完了，那么设置完毕
-			translate.state = 0;
+			// 两批请求只要有一批包含 group，就由当前批次负责解锁；纯普通请求沿用原有收尾。
+			var activeUuid = translate.waitingExecute.activeUuid;
+			var activeRequest = translate.request.data[activeUuid];
+			if(activeUuid === uuid || (!groupBatch && !(activeRequest && activeRequest.groupBatch))){
+				translate.state = 0;
+			}
 			translate.executeNumber++;
 		}
 
@@ -3484,9 +4625,14 @@ var translate = {
 				var sliceDocString = '';
 
 				if(typeof(docs) != 'undefined' && docs != null){
-					var sliceDoc = docs.slice(0, 2);
+					// 日志从已规范的 all 截取前两项，兼容单元素和 DOM 集合；队列仍保存原 docs。
+					var sliceDoc = Array.prototype.slice.call(all, 0, 2);
 				
 					for(var di = 0; di < sliceDoc.length; di++){
+						// 与实际节点扫描保持一致，日志预览跳过 null、undefined 和数组空位，不修改原队列数据。
+						if(sliceDoc[di] == null){
+							continue;
+						}
 						if(sliceDocString.length > 0){
 							sliceDocString = sliceDocString + ', ';
 						}
@@ -3504,7 +4650,7 @@ var translate = {
 							sliceDocString = sliceDocString + sliceDoc[di].nodeValue.replaceAll(/\r?\n/g, '[换行符]');
 						}
 					}
-					sliceDocString = ' ('+docs.length+')['+sliceDocString+(docs.length > 2 ? ', ...':'')+']';
+					sliceDocString = ' ('+all.length+')['+sliceDocString+(all.length > 2 ? ', ...':'')+']';
 				}
 				
 
@@ -3524,6 +4670,7 @@ var translate = {
 		}
 		
 		
+		translate.waitingExecute.activeUuid = uuid;
 		translate.state = 2;
 		translate.time.log('触发');
 
@@ -3673,6 +4820,34 @@ var translate = {
 		}
 		translate.time.log('扫描要翻译区域的元素完成');
 
+		// 扫描未创建批次时先补齐空 list，避免后续语种过滤读取尚不存在的批次。
+		if(typeof(translate.nodeQueue[uuid]) == 'undefined'){
+			translate.nodeQueue[uuid] = new Array();
+			translate.nodeQueue[uuid].list = [];
+			translate.log('--- translate.js warn tip 警告！！ ---');
+			translate.log('您使用translate.js时可能放的位置不对，不要吧 translate.js 放在网页最顶部，这样当 translate.js 进行执行，也就是 translate.execute() 执行时，因为网页是从上往下加载，它放在网页最顶部，那么它执行时网页后面的内容都还没加载出来，这个是不会获取到网页任何内容的，也就是它是不起任何作用的');
+		}
+
+		// whileNodes 的全部扫描根已处理，现在从各语种的普通候选 list 中分出 group。
+		// addElements 登记区域即为启用；elements 为空时沿用下方原有语种、缓存和请求流程。
+		var pendingGroups = [];
+		var executeGroups;
+		if(translate.group && Array.isArray(translate.group.elements) && translate.group.elements.length > 0 &&
+			translate.service.name === 'translate.service' &&
+			typeof(translate.request.api.translate) === 'string' && translate.request.api.translate.trim().length > 0){
+			// 迁移会移除普通任务。仅在负责整批发送、回填及结束通知的内部处理器已就绪时接管。
+			executeGroups = translate.group._executeGroups;
+			if(typeof(executeGroups) === 'function'){
+				try{
+					pendingGroups = translate.group._prepareGroups(uuid);
+				}catch(error){
+					// 收集阶段的自定义忽略回调可能抛错；此时尚未迁移普通目标。
+					translate.log('分组准备失败，批次 ' + uuid);
+					translate.log(error);
+				}
+			}
+		}
+
 		/***** translate.language.translateLanguagesRange 开始 *****/
 		if(translate.language.translateLanguagesRange.length > 0){
 			//如果大于0，则是有设置，那么只翻译有设置的语种，不在设置中的语种不会参与翻译
@@ -3689,13 +4864,6 @@ var translate = {
 		
 		/***** translate.language.translateLanguagesRange 结束 *****/
 		
-		//修复如果translate放在了页面最顶部，此时执行肯定扫描不到任何东西的，避免这种情况出现报错
-		if(typeof(translate.nodeQueue[uuid]) == 'undefined'){
-			translate.nodeQueue[uuid] = new Array();
-			translate.nodeQueue[uuid].list = [];
-			translate.log('--- translate.js warn tip 警告！！ ---');
-			translate.log('您使用translate.js时可能放的位置不对，不要吧 translate.js 放在网页最顶部，这样当 translate.js 进行执行，也就是 translate.execute() 执行时，因为网页是从上往下加载，它放在网页最顶部，那么它执行时网页后面的内容都还没加载出来，这个是不会获取到网页任何内容的，也就是它是不起任何作用的');
-		}
 		for(var lang in translate.nodeQueue[uuid].list){
 			if (!translate.nodeQueue[uuid].list.hasOwnProperty(lang)) {
 	    		continue;
@@ -3963,7 +5131,17 @@ var translate = {
 		//return;
 
 		if(typeof(translate.request.api.translate) != 'string' || translate.request.api.translate == null || translate.request.api.translate.length < 1){
-			//用户已经设置了不掉翻译接口进行翻译
+			// 翻译接口已关闭，报告本轮查不到本地译文的词条。
+			var missingTexts = new Set();
+			Object.keys(translateTextArray).forEach(function(lang){
+				if(lang !== translate.to){
+					translateTextArray[lang].forEach(function(text){ missingTexts.add(text); });
+				}
+			});
+			if(missingTexts.size > 0){
+				translate.log('[translate.js] 警告：离线词典未命中（目标语种 '+translate.to+'）。请通过 translate.offline.append() 补充以下词条。\n'
+					+ JSON.stringify(Array.from(missingTexts)));
+			}
 			translate.state = 0;
 			
 			//生命周期触发事件
@@ -4110,8 +5288,8 @@ var translate = {
 		*/
 
 		//console.log(translate.nodeQueue[uuid]['list'])
-		if(fanyiLangs.length == 0){
-			//没有需要翻译的，直接退出
+		if(fanyiLangs.length === 0 && pendingGroups.length === 0){
+			// 普通队列和 group 队列都没有待请求任务，本批次才可以直接结束。
 
 			//生命周期触发事件
 			translate.lifecycle.execute.renderFinish_Trigger(uuid, translate.to);
@@ -4140,6 +5318,8 @@ var translate = {
 			将翻译请求的信息记录到 translate.js 本身中
 			uuid 每次 translate.execute() 触发生成的uuid
 				time: 触发后加入到 data 中的时间,13位时间戳
+				groupBatch: 本批有分组时记录。pending 为尚未结束的请求数（分组一次，加上普通语种数），
+					resetCount 对应启动时的 reset 次数，task 保存单次分组请求的开始、结束时间及结果。
 				list: 记录当前uuid下发起的网络请求
 					from: 从什么语种进行的翻译，如： chinese_simplified 
 						to: 翻译为什么语种，如 ： english
@@ -4155,6 +5335,12 @@ var translate = {
 		// 当前 translate.execute 内部专用的 SSE 进度遮罩状态。
 		// 只传给 translate.request.sse.collectSafeProgressElements 使用，不作为全局状态保存。
 		let sseProgressState = {};
+
+		if(pendingGroups.length > 0){
+			// 一个 uuid 的所有 group 只交给处理器一次。普通任务继续由下方循环按源语种请求。
+			translate.request.data[uuid].groupBatch = {pending:fanyiLangs.length + 1, resetCount:translate.group._resetCount};
+			executeGroups.call(translate.group, uuid, pendingGroups);
+		}
 
 		//进行掉接口翻译
 		for(var lang_index in fanyiLangs){ //一维数组，取语言
@@ -4533,6 +5719,14 @@ var translate = {
 				return renderNumber;
 			};
 			translate.request.post(url, data, function(responseData, requestData){
+				// 非 JSON 正文按单参数回调，缺少请求数据时使用本次请求保存的语种，仍按原失败流程收尾。
+				if(requestData == null){
+					requestData = {from:requestLang, to:requestTo};
+				}
+				// SSE 结束事件可能返回 JSON null；按失败响应处理，继续执行原有状态和进度清理。
+				if(responseData == null){
+					responseData = {};
+				}
 				//console.log(data); 
 				//console.log(translateTextArray[data.from]);
 
@@ -4570,6 +5764,14 @@ var translate = {
 				}
 				
 				if(!isTranslateNodeQueueAvailable()){
+					// reset 或 setDocuments 可在等待响应时移走队列。混合批次仍需结清此普通请求。
+					if(pendingGroups.length > 0){
+						var expired = translate.translateRequest[uuid][requestLang];
+						expired.result = 2;
+						expired.executeFinish = 1;
+						expired.stoptime = Math.floor(Date.now() / 1000);
+						translate.waitingExecute.isAllExecuteFinish(uuid, requestLang, requestTo, 0, '页面扫描范围已变化');
+					}
 					return;
 				}
 				renderTranslateResultItems(responseData, requestData, null, false);
@@ -4597,7 +5799,7 @@ var translate = {
 				}else{
 					info = 'Network connection failed. url: '+xhr.requestURL;
 				}
-				translate.waitingExecute.isAllExecuteFinish(uuid, xhr.data.from, translate.to, 0, info);
+				translate.waitingExecute.isAllExecuteFinish(uuid, xhr.data.from, pendingGroups.length ? requestTo : translate.to, 0, info);
 			}, {
 				onBatch:function(eventData, requestData){
 					if(typeof(eventData) != 'object' || eventData == null || typeof(eventData.items) != 'object' || eventData.items == null){
@@ -4876,7 +6078,7 @@ var translate = {
 				[
 					{
 						node: 当前扫描出的node （传入的node、或下层node）
-						attribute: 是否是下层属性，比如 alt、placeholder , 如果是传入的node本身，不是任何下层属性，则这里是空白字符串 ''
+						attribute: 属性名，如 alt、placeholder；实时 input／textarea value 返回元素本身及 'value'，普通自身 Text／Attr 为 ''
 						text: 可进行翻译的文本，也就是当前数组中 node 的值的文本
 					},
 					...
@@ -4886,9 +6088,12 @@ var translate = {
 				var resultArray = [];
 
 				var nodename = translate.element.getNodeName(node).toUpperCase();
+				// 仅读取字典自身的标签配置，避免 constructor、__proto__ 等继承项被误当成配置；后续复用。
+				var divTagAttribute = Object.prototype.hasOwnProperty.call(translate.element.tagAttribute, nodename.toLowerCase()) ? translate.element.tagAttribute[nodename.toLowerCase()] : undefined;
 				switch (nodename) {
 				  case 'META': 	//meta标签，如是关键词、描述等
-				    var nodeAttributeName = node.name.toLowerCase();  //取meta 标签的name 属性
+				    // 仅字符串 name 才转小写；SVG 等节点没有此属性时按空名称处理，继续后续 property 判断。
+				    var nodeAttributeName = typeof(node.name) === 'string' ? node.name.toLowerCase() : '';
 					var nodeAttributePropertyOri = node.getAttribute('property'); //取 property的值
 					var nodeAttributeProperty = '';
 					if(typeof(nodeAttributePropertyOri) === 'string' && nodeAttributePropertyOri.length > 0){
@@ -4914,15 +6119,39 @@ var translate = {
 						});
 					}
 				    break;
+				  case 'TEXTAREA':
 				  case 'INPUT':  
 				  	/*
-						input，要对以下情况进行翻译
+						input、textarea 共用 placeholder；下面的按钮默认 value 仅处理 input
 							placeholder
 							type=button、submit 的情况下的 value 
 				  	*/
 
-				  	//针对 type=button、submit 的情况下的 value 
-				  	if(typeof(node.attributes.type) !== 'undefined' && node.attributes.type !== null &&  typeof(node.attributes.type.nodeValue) === 'string' && (node.attributes.type.nodeValue.toLowerCase() == 'button' || node.attributes.type.nodeValue.toLowerCase() == 'submit')){
+					// 仅为当前 input、textarea 显式配置 value 时启用实时取值，保留原配置的大小写规则。
+					// 沿用原 for-in 和自有属性检查，跳过数组空位及继承项。
+					// 不要求存在 HTML value 属性，JS 设置的实时值也需收集；condition 仍决定是否允许。
+					// 扫描过程中 condition 可能多次执行，避免依赖固定调用次数或在其中修改 DOM。
+					var isInputValue = false;
+					if(typeof(divTagAttribute) !== 'undefined'){
+						for(var ai in divTagAttribute.attribute){
+							if(divTagAttribute.attribute.hasOwnProperty(ai) && divTagAttribute.attribute[ai].toLowerCase() === 'value'){
+								isInputValue = true;
+								break;
+							}
+						}
+					}
+					if(isInputValue && (typeof(divTagAttribute.condition) === 'undefined' || divTagAttribute.condition(node))){
+						var inputValue = node.value;
+						// 实时值已清空就不收集，不能回退到旧的 HTML value；非空值以元素本身为目标。
+						if(inputValue !== ''){
+							resultArray.push({
+								text: inputValue,
+								attribute: 'value',
+								node: node
+							});
+						}
+					// 未配置或条件拒绝时，INPUT 的 button、submit 保留原默认 value Attr。
+					}else if(nodename === 'INPUT' && typeof(node.attributes.type) !== 'undefined' && node.attributes.type !== null &&  typeof(node.attributes.type.nodeValue) === 'string' && (node.attributes.type.nodeValue.toLowerCase() == 'button' || node.attributes.type.nodeValue.toLowerCase() == 'submit')){
 						//取它的value
 						var input_value_node = node.attributes.value;
 						if(typeof(input_value_node) !== 'undefined' && input_value_node !== null && typeof(input_value_node.nodeValue) === 'string' && input_value_node.nodeValue.trim().length > 0){
@@ -4943,25 +6172,20 @@ var translate = {
 						});
 					}
 					break;
-				  case 'TEXTAREA':	
-				  	//针对 placeholder
-					if(typeof(node.attributes['placeholder']) !== 'undefined' && typeof(node.attributes['placeholder'].nodeValue) === 'string' && node.attributes['placeholder'].nodeValue.trim().length > 0){
-						resultArray.push({
-							text: node.attributes['placeholder'].nodeValue,
-							attribute: 'placeholder',
-							node: node.attributes['placeholder']
-						});
-					}
-					break;
 				}
 
 				//判断是否是 translate.element.tagAttribute 自定义翻译属性的
-				var divTagAttribute = translate.element.tagAttribute[nodename.toLowerCase()];
 				if(typeof(divTagAttribute) !== 'undefined'){
 					//有这个标签的自定义翻译某个属性
 					for(var ai = 0; ai<node.attributes.length; ai++){
 						var arrtibuteNodeName = translate.element.getNodeName(node.attributes[ai]).toLowerCase();
-						if(divTagAttribute.attribute.indexOf(arrtibuteNodeName) > -1 && divTagAttribute.condition(node)){
+						// input、textarea 的 value 已由标签分支处理；其他元素的 value 仍按真实 Attr 处理。
+						if((nodename === 'INPUT' || nodename === 'TEXTAREA') && arrtibuteNodeName === 'value'){
+							continue;
+						}
+						// condition 是可选配置，省略或为 undefined 时按 tagAttribute 的既有约定默认允许。
+						// 仍先限定属性名单；已提供的条件函数继续决定是否收集，不改变内置属性规则。
+						if(divTagAttribute.attribute.indexOf(arrtibuteNodeName) > -1 && (typeof(divTagAttribute.condition) === 'undefined' || divTagAttribute.condition(node))){
 							//包含这个属性，且自定义判断条件满足，允许翻译
 							//判定一下是否已经加入过了，如果没有加入过，才会加入。这里主要是针对input 标签进行判断，比如 input type="submit" 的，value值如果也被用户自定义翻译，那上面的value就已经加上了，不需要在加了
 							var isAlreadyAdd = false; //true已经加入过了
@@ -4985,9 +6209,9 @@ var translate = {
 				}
 
 
-				//所有元素都要判定的属性 - title 属性
-				if(typeof(node['title']) === 'string' && node['title'].trim().length > 0){
-					var titleNode = node.getAttributeNode('title');
+				// 仅元素节点有 Attr；title 的判空、取值和翻译目标统一使用同一个真实属性节点。
+				var titleNode = node.nodeType === 1 ? node.getAttributeNode('title') : null;
+				if(titleNode !== null && titleNode.nodeValue.trim().length > 0){
 					resultArray.push({
 						text: titleNode.nodeValue,
 						attribute: 'title',
@@ -5162,7 +6386,7 @@ var translate = {
 
 					//input，要对 type=button、submit 的情况进行翻译
 					if(nodename == 'INPUT'){
-						if(typeof(node.attributes.type) != 'undefined' && typeof(node.attributes.type.nodeValue) != null && (node.attributes.type.nodeValue.toLowerCase() == 'button' || node.attributes.type.nodeValue.toLowerCase() == 'submit')){
+						if(node.attributes.type != null && typeof(node.attributes.type.nodeValue) === 'string' && (node.attributes.type.nodeValue.toLowerCase() == 'button' || node.attributes.type.nodeValue.toLowerCase() == 'submit')){
 							//console.log('----是 <input type="button"');
 							//取它的value
 							var input_value_node = node.attributes.value;
@@ -5343,14 +6567,21 @@ var translate = {
 		iframe:{
 			isUse:false, //是否启用，对非跨域的iframe的页面也进行自动翻译。true则是启用。默认是false为不启用
 			translateJsUrl: '', //设置载入的 translate.js 这个文件的url， iframe 中会自动
+			options:{}, //use 传入的配置；setConfig 在配置传给子页前同步调用
 			//启用对同域的iframe也进行翻译（即使页面中没有引入 translate.js）
-			use: function(translateJsUrl){
+			//兼容脚本地址字符串；对象形式为 {url: '脚本地址', setConfig: function(config, iframeWindow){...}}
+			use: function(options){
 				if(typeof(window.location.protocol) === 'string' && window.location.protocol.toLowerCase() === 'file:'){
 					console.log('ERROR: 您当前设置了 translate.element.iframe.use(...); 但是您当前的协议是file协议访问的，这个协议访问会存在跨域问题，所以您的设置没有生效。 您可以通过本地开一个访问服务，以 http、https 等正常请求的方式进行访问。');
 					return;
 				}
+				if(typeof(options) === 'string'){
+					options = {url: options};
+				}
+				options = options || {};
 				translate.element.iframe.isUse = true;
-				translate.element.iframe.translateJsUrl = translateJsUrl;
+				translate.element.iframe.translateJsUrl = options.url;
+				translate.element.iframe.options = options;
 			},
 			/*
 				用于记录已经操作过的iframe
@@ -5359,7 +6590,8 @@ var translate = {
 					addLoad: true  如果没有添加 load 的事件，这里是空的，也就是通过判断 typeof(iframeMap.get(iframe).addLoad) === 'boolean' && iframeMap.get(iframe).addLoad === true 来判断是否已经添加 load 事件了
 					isTranslate: true 是否已经触发过 ifr.injectJs(); 翻译了， 如果已经触发过，则是true 也就是通过判断 typeof(iframeMap.get(iframe).isTranslate) === 'boolean' && iframeMap.get(iframe).isTranslate === true 来判断是否已经触发过
 			*/
-			iframeMap: new Map(),
+			// iframe 节点可能被页面动态移除，使用 WeakMap 避免缓存强引用导致节点无法释放。
+			iframeMap: new WeakMap(),
 			
 			/**
 			 * 通过URL判断iframe是否未跨域（true=未跨域，false=跨域）
@@ -5448,7 +6680,12 @@ var translate = {
 						script.onload = function() {
 							//console.log('✅ JS 注入成功');
 
-							var parentConfigData = parent.translate.config.get();
+							//onload 回调创建于当前注入窗口，应将该窗口的配置传给目标 iframe。
+							//当前窗口也可能处于 iframe 中，其 parent 可能没有加载本库或使用不同配置。
+							var parentConfigData = translate.config.get();
+							if(typeof(translate.element.iframe.options.setConfig) === 'function'){
+								translate.element.iframe.options.setConfig(parentConfigData, iframeContentWindow);
+							}
 							iframeContentWindow.translate.config.set(parentConfigData);
 							iframeContentWindow.translate.to = iframeContentWindow.translate.language.getCurrent();
 							//iframeContentWindow.translate.time.use = true;
@@ -5500,14 +6737,15 @@ var translate = {
 				if(translate.element.iframe.isUse === false){
 					return;
 				}
-				if(translate.element.iframe.iframeMap.get(iframeTag) === null || typeof(translate.element.iframe.iframeMap.get(iframeTag)) === 'undefined'){
-					translate.element.iframe.iframeMap.set(iframeTag, {});
-				}
-				
+
 				if(!translate.element.iframe.isIframeSameOrigin(iframeTag)){
 					//console.log('iframe跨域，忽略 - ');
 					//console.log(this.iframeTag);
 					return;
+				}
+
+				if(translate.element.iframe.iframeMap.get(iframeTag) === null || typeof(translate.element.iframe.iframeMap.get(iframeTag)) === 'undefined'){
+					translate.element.iframe.iframeMap.set(iframeTag, {});
 				}
 				
 				if(typeof(iframeTag.src) === 'string' && iframeTag.src.trim().length > 0){
@@ -5519,6 +6757,11 @@ var translate = {
 						//未添加过 load 事件，需要添加
 						translate.element.iframe.iframeMap.get(iframeTag).addLoad = true;
 						iframeTag.addEventListener('load', function() {
+							//iframe 加载后可能已跨域，sandbox 也可能限制同地址页面的访问。
+							//以浏览器实际访问权限为准；文档不可访问时，跳过本次注入。
+							if (!iframeTag.contentDocument) {
+								return;
+							}
 							console.log('----load url: '+iframeTag.src);
 							var iframeWindow = iframeTag.contentWindow;
 							if(typeof(iframeWindow.translate) === 'object' && typeof(iframeWindow.translate.version) === 'string'){
@@ -5536,6 +6779,23 @@ var translate = {
 					
 				}else{
 					//不通过src，根本就没有src参数，直接用js渲染赋予内容的，那么就不用监听了，直接强制赋予
+					//无 src 的 iframe 再次扫描时，窗口中可能已经加载了 translate.js，无需重复插入脚本。
+					//先确认文档可访问，再通过 version 识别库，避免把 id="translate" 形成的同名窗口属性误认为库。
+					var iframeWindow = iframeTag.contentWindow;
+					if(iframeTag.contentDocument && typeof(iframeWindow.translate) === 'object' && typeof(iframeWindow.translate.version) === 'string'){
+						//沿用原注入成功后的配置同步、目标语种设置和延迟翻译，保证再次扫描仍能翻译新内容。
+						var parentConfigData = translate.config.get();
+						if(typeof(translate.element.iframe.options.setConfig) === 'function'){
+							translate.element.iframe.options.setConfig(parentConfigData, iframeWindow);
+						}
+						iframeWindow.translate.config.set(parentConfigData);
+						iframeWindow.translate.to = iframeWindow.translate.language.getCurrent();
+						setTimeout(function(){
+							iframeWindow.translate.execute();
+						},10);
+						//退出整个 execute，避免继续执行下方的脚本注入；尚未加载库时仍走原注入流程。
+						return;
+					}
 					var ifr = new translate.element.iframe.iframeJsInjector(iframeTag, translate.element.iframe.translateJsUrl);
 					ifr.injectJs();
 				}
@@ -5550,6 +6810,13 @@ var translate = {
 		},
 		/*js translate.element.iframe end*/
 
+		// 表单的同名控件会成为表单自身的属性，遮蔽 Node 原型上的 parentNode。
+		getParentNode:function(node){
+			if(Object.prototype.hasOwnProperty.call(node, 'parentNode')){
+				return Object.getOwnPropertyDescriptor(Node.prototype, 'parentNode').get.call(node);
+			}
+			return node.parentNode;
+		},
 		//获取这个node元素的node name ,如果未发现，则返回''空字符串
 		getNodeName:function(node){
 			if(node == null || typeof(node) == 'undefined'){
@@ -5574,10 +6841,33 @@ var translate = {
 			}
 		},
 		/*
-			向下遍历node
-			其中如果使用了自定义 textarea 、input 的 value 属性，则认为是 node 本身进行挂钩，而非其 value 值（value值并不是个node）
+			向下遍历 node，沿用原属性、正文的扫描和入队逻辑。
+			其中如果使用了自定义 textarea、input 的 value 属性，则与元素本身挂钩，
+			而非与 value 值挂钩（value 值不是一个 DOM 节点）。
+
+			@param uuid 本批翻译任务的标识，对应 translate.nodeQueue[uuid]。
+			@param node 当前要扫描的真实 DOM 节点；递归时为当前子节点。
+				null 或 undefined 直接返回，不建立扫描范围。
+			@param scanScope 可选，仅供内部递归传递的扫描范围对象，不是 group 配置。
+				外部仍按原方式传 uuid、node 两个参数，无需自行构造或传入 scanScope。
+				省略、undefined 或 null 均视为顶层调用：创建一个新范围，加入本批次
+				translate.nodeQueue[uuid].scan.scopes。范围结构为：
+				{
+					root: node,       // 此次顶层调用的扫描根，递归时保持不变。
+					events: [],       // 依扫描顺序记录 enter/text/leave 事件，事件引用节点快照。
+					complete: false   // 顶层扫描执行到末尾后置 true；异常或提前退出时保持 false。
+				}
+				递归时传同一个 uuid 和 scanScope 对象，所有子节点归入同一个范围，
+				不会为每个子节点新建范围。事件追加到对应范围，保留各范围的结构顺序，
+				避免将两次独立扫描的区域误拼在一起；此机制与 group 是否启用无关。
+
+			调用示例：
+				外部开始扫描一个区域（省略第三参，方法内部自动建立范围）：
+				translate.element.whileNodes(uuid, document.getElementById('article'));
+				方法内部递归子节点（将当前范围原样传下去，不自行构造新对象）：
+				translate.element.whileNodes(uuid, childNodes[i], scanScope);
 		*/
-		whileNodes:function(uuid, node){
+		whileNodes:function(uuid, node, scanScope){
 			if(node == null || typeof(node) == 'undefined'){
 				return;
 			}
@@ -5591,24 +6881,75 @@ var translate = {
 				//console.log(uuid)
 			}
 
+			// 创建本批次的通用扫描记录，与是否启用 group 无关。
+			// 同一 uuid 只初始化一次，后续递归及其他扫描范围共用此容器。
+			var batch = translate.nodeQueue[uuid];
+			if(typeof(batch.scan) === 'undefined'){
+				batch.scan = {
+					scopes: [],
+					snapshots: new Map()
+				};
+			}
+
+			// 顶层调用新建范围，递归调用沿用传入范围，避免为每个子节点重复建范围。
+			var isScanRoot = scanScope == null;
+			if(isScanRoot){
+				scanScope = {root: node, events: [], complete: false};
+				batch.scan.scopes.push(scanScope);
+			}
+
+			// 保存当前节点在本批次首次进入 whileNodes 时的快照，供扫描事件引用。
+			// 仅记录 Element、Text、Document、DocumentFragment/ShadowRoot；Attr 和注释仍走原流程。
+			var snapshot = null;
+			if(node.nodeType === 1 || node.nodeType === 3 || node.nodeType === 9 || node.nodeType === 11){
+				snapshot = batch.scan.snapshots.get(node);
+				if(typeof(snapshot) === 'undefined'){
+					// 同一 uuid 再次遇到该节点时复用快照，不以新值覆盖；相同文字的不同节点各自记录。
+					// 在当前节点的原有处理前保存；不保证早于祖先回调，也不保证是页面初始原文。
+					snapshot = {
+						node: node,                 // 真实节点引用，后续按节点身份对应。
+						nodeType: node.nodeType,     // 节点类型，例如 Text 为 3。
+						nodeName: node.nodeName,     // 原生节点名称，例如 DIV、#text。
+						parent: node.parentNode,     // 首遇时的父节点引用，无父节点为 null。
+						text: node.nodeType === 3 ? node.nodeValue : null // Text 保留空字符串和全部空白。
+					};
+					batch.scan.snapshots.set(node, snapshot);
+				}
+			}
+
+			// 在当前节点的原有处理之前记录进入位置；Text 只记录一次 text，不配 leave。
+			// snapshot 引用上面的同一份节点快照；重复扫描时仍追加事件，保留本范围的完整顺序。
+			if(snapshot != null){
+				scanScope.events.push({
+					type: snapshot.nodeType === 3 ? 'text' : 'enter',
+					snapshot: snapshot
+				});
+			}
+
 			//console.log('---'+typeof(node)+', ');
-			//判断是否是有title属性，title属性也要翻译
-			if(typeof(node) == 'object' && typeof(node['title']) == 'string' && node['title'].trim().length > 0){
+			// 仅处理元素上的真实 title Attr，判空、忽略判断和入队复用同一属性节点及其原文。
+			var titleNode = node.nodeType === 1 ? node.getAttributeNode('title') : null;
+			if(titleNode !== null && titleNode.nodeValue.trim().length > 0){
 				//将title加入翻译队列
 				//console.log('---'+node.title+'\t'+node.tagName);
 				//console.log(node)
 				//console.log('------------');
 				
 				//判断当前元素是否在ignore忽略的tag、id、class name中
-				if(!translate.ignore.isIgnore(node, {node: node.getAttributeNode('title'), attribute: 'title'})){
+				if(!translate.ignore.isIgnore(node, {node: titleNode, attribute: 'title'})){
 					//不在忽略的里面，才会加入翻译
 					//translate.addNodeToQueue(uuid, node, node['title'], 'title');
-					translate.addNodeToQueue(uuid, node.getAttributeNode('title'), node['title'], '');
+					translate.addNodeToQueue(uuid, titleNode, titleNode.nodeValue, '');
 				}
 			}
 
 			//v3.9.2 增加, 用户可自定义标签内 attribute 的翻译
 			var nodeNameLowerCase = translate.element.getNodeName(node).toLowerCase();
+			//首次扫描也处理页面中已有的 src iframe，避免只依赖后续新增节点或 src 变动。
+			//复用原 execute，由它检查启用开关、同源访问，并防止重复添加 load 监听。
+			if(nodeNameLowerCase === 'iframe' && typeof(node.src) === 'string' && node.src.trim().length > 0 && typeof(translate.element.iframe) !== 'undefined'){
+				translate.element.iframe.execute(node);
+			}
 			if(typeof(translate.element.tagAttribute[nodeNameLowerCase]) != 'undefined'){
 				//console.log('find:'+nodeNameLowerCase);
 				//console.log(translate.element.tagAttribute[nodeNameLowerCase]);
@@ -5672,11 +7013,19 @@ var translate = {
 			}
 			if(childNodes.length > 0){
 				for(var i = 0; i<childNodes.length; i++){
-					translate.element.whileNodes(uuid, childNodes[i]);
+					translate.element.whileNodes(uuid, childNodes[i], scanScope);
 				}
-			}else{
-				//单个了
-				translate.element.findNode(uuid, node);
+			}
+			// 子节点扫描后也收集当前节点自身的属性，避免 textarea 有默认文本时漏掉 placeholder。
+			translate.element.findNode(uuid, node);
+			// 容器及其子节点正常处理结束后记录 leave，与前面的 enter 引用同一份快照。
+			// 异常或提前退出不会补写 leave；调用方可通过 complete 识别不完整的范围。
+			if(snapshot != null && snapshot.nodeType !== 3){
+				scanScope.events.push({type: 'leave', snapshot: snapshot});
+			}
+			// 仅正常完成顶层扫描后标记；原流程抛异常时保持 false，异常照常向外传播。
+			if(isScanRoot){
+				scanScope.complete = true;
 			}
 		},
 		findNode:function(uuid, node){
@@ -5731,7 +7080,8 @@ var translate = {
 					continue;
 				}
 
-				translate.addNodeToQueue(uuid, nodeAnalyChild[nci].node, nodeAnalyChild[nci].text, '');
+				// 实时 value 以元素本身为目标，需要保留 value 参数；真实 Attr 和 Text 仍直接操作 nodeValue。
+				translate.addNodeToQueue(uuid, nodeAnalyChild[nci].node, nodeAnalyChild[nci].text, nodeAnalyChild[nci].node === node ? nodeAnalyChild[nci].attribute : '');
 			}
 			/*
 			var nodeAnaly = translate.element.nodeAnalyse.get(node);
@@ -5834,8 +7184,8 @@ var translate = {
 			        }
 			        elements.push(nodeParentElement);
 	    		}else if(node.nodeType === 3){
-	    			//是文本节点
-	    			var nodeParentElement = node.parentNode;
+					// 文本节点只取父元素；直接位于 DocumentFragment 或 ShadowRoot 下时为 null，由下方判断跳过。
+					var nodeParentElement = node.parentElement;
 	    			if(nodeParentElement == null){
 			        	continue;
 			        }
@@ -6029,7 +7379,8 @@ var translate = {
 			//console.log(textArray);
 			textArray = translate.nomenclature.dispose(textArray, temporaryIgnoreTexts[ti], temporaryIgnoreTexts[ti], {
 				node:translateNode,
-				attribute:translateNode_attribute
+				// 普通属性已转为 Attr，直接操作其文本；实时 value 仍使用元素及属性名。
+				attribute:translateNode === node ? translateNode_attribute : ''
 			}).texts;
 			//console.log(textArray);
 		}
@@ -6058,7 +7409,8 @@ var translate = {
 				//console.log(textArray);
 				var nomenclatureDispose = translate.nomenclature.dispose(textArray, nomenclatureKey, nomenclatureValue, {
 					node:translateNode,
-					attribute:translateNode_attribute
+					// 与忽略文本保持一致：Attr 直接操作文本，实时 value 保留属性名。
+					attribute:translateNode === node ? translateNode_attribute : ''
 				});
 				
 				textArray = nomenclatureDispose.texts;
@@ -6134,7 +7486,10 @@ var translate = {
 			//将具体通过文本翻译接口进行翻译的文本记录到 translate.node.data
 			translate.node.get(translateNode).translateTexts = {}; //这里全部命中了，所以根本没有走翻译接口的文本
 			//将翻译完成后要显示出的文本进行记录
-			translate.node.get(translateNode).resultText = translate.element.nodeAnalyse.get(node, attribute).text; //直接获取当前node显示出来的文本作为最后的结果的文本
+			// 普通属性读取当前 Attr 并保留空白；属性缺失或操作节点本身时沿用原读取方式。
+			// 从原型调用，避免 form 的同名控件遮蔽 getAttributeNode 方法。
+			var currentAttributeNode = translateNode === node ? null : Element.prototype.getAttributeNode.call(node, attribute);
+			translate.node.get(translateNode).resultText = currentAttributeNode === null ? translate.element.nodeAnalyse.get(node, attribute).text : currentAttributeNode.nodeValue;
 
 			//将其加入 translate.history.translateTexts 中
 			translate.history.translateText.add(translate.node.get(translateNode).originalText, translate.node.get(translateNode).resultText);
@@ -6391,6 +7746,121 @@ var translate = {
 		
 	},
 
+	/*
+		将 wholeContext 行内文本组加入 translate.nodeQueue。
+
+		这个方法只创建一种受控的 wholeContext queue item，不在本提交中接入扫描、
+		请求、缓存或回填流程。普通 nodeQueue item 的结构保持不变；wholeContext
+		item 只通过 type:'wholeContext' 明确标记自己的特殊语义。
+
+		普通 item 的 nodes 表示“多个 DOM 节点共享同一个字符串译文”。
+		wholeContext item 的 nodes 表示“同一个上下文翻译组里的多个分段回填目标”，
+		因此必须满足：
+
+			translateText[i] 对应 nodes[i].node
+
+		这里不复用 addNodeQueueItem(...)，因为 addNodeQueueItem(...) 会按字符串
+		hash 合并相同文本节点；wholeContext 第一版必须让一个 group 对应一个独立
+		item，避免两个相同 group 共用 nodes 数组后破坏下标映射。
+
+		hash 使用 wholeContext 独立命名空间，并加入当前 execute uuid 和随机 uuid：
+		1. 避免 ["Please read ", "the docs"] 与普通 "Please read the docs" 混用同一个 hash。
+		2. 避免两个文本完全相同的 wholeContext group 合并到同一个 item。
+		3. 第一版不做 wholeContext 去重和缓存，避免引入 nodeGroups 等复杂结构。
+	*/
+	addWholeContextToQueue:function(uuid, group){
+		if(!translate.whole.context.isUse()){
+			return null;
+		}
+		if(group == null || typeof(group) == 'undefined'
+			|| typeof(group.nodes) == 'undefined'
+			|| typeof(group.texts) == 'undefined'
+			|| typeof(group.nodes.length) == 'undefined'
+			|| typeof(group.texts.length) == 'undefined'){
+			return null;
+		}
+		if(group.nodes.length < 2 || group.nodes.length !== group.texts.length){
+			return null;
+		}
+
+		for(var i = 0; i < group.texts.length; i++){
+			if(group.nodes[i] == null || typeof(group.nodes[i]) == 'undefined'){
+				return null;
+			}
+			if(typeof(group.texts[i]) !== 'string' || group.texts[i].trim().length == 0){
+				return null;
+			}
+
+			/*
+				普通 addNodeToQueue(...) 会用 originalText 判断节点是否已经入队。
+				wholeContext 后续接入扫描时也必须遵守这个根规则：如果某个 TextNode
+				已经被旧流程记录过，就不能再加入 wholeContext，避免同一节点重复进入
+				普通 item 和 wholeContext item。
+			*/
+			var nodeData = translate.node.get(group.nodes[i]);
+			if(nodeData != null && typeof(nodeData.originalText) === 'string'){
+				return null;
+			}
+		}
+
+		var contextText = group.texts.join('');
+		if(typeof(contextText) !== 'string' || contextText.trim().length == 0){
+			return null;
+		}
+
+		var textRecognition = translate.language.recognition(contextText);
+		var lang = translate.language.recognition_languageName_force(textRecognition);
+		if(typeof(lang) !== 'string' || lang.length == 0){
+			return null;
+		}
+
+		if(typeof(translate.nodeQueue[uuid]) == 'undefined' || translate.nodeQueue[uuid] == null){
+			translate.nodeQueue[uuid] = new Array();
+			translate.nodeQueue[uuid]['expireTime'] = Date.now() + 120*1000;
+			translate.nodeQueue[uuid]['list'] = new Array();
+		}
+		if(translate.nodeQueue[uuid]['list'][lang] == null || typeof(translate.nodeQueue[uuid]['list'][lang]) == 'undefined'){
+			translate.nodeQueue[uuid]['list'][lang] = new Array();
+		}
+
+		var hashSeed = 'wholeContext:'+uuid+':'+translate.util.uuid()+':'+JSON.stringify(group.texts);
+		var hash = translate.util.hash(hashSeed);
+		if(translate.nodeQueue[uuid]['list'][lang][hash] != null && typeof(translate.nodeQueue[uuid]['list'][lang][hash]) != 'undefined'){
+			// 理论上随机 uuid 已经足够避免冲突；这里保守跳过，避免覆盖已有队列项。
+			return null;
+		}
+
+		translate.nodeQueue[uuid]['list'][lang][hash] = new Array();
+		translate.nodeQueue[uuid]['list'][lang][hash]['type'] = 'wholeContext';
+		translate.nodeQueue[uuid]['list'][lang][hash]['nodes'] = new Array();
+		translate.nodeQueue[uuid]['list'][lang][hash]['original'] = contextText;
+		translate.nodeQueue[uuid]['list'][lang][hash]['translateText'] = group.texts.slice(0);
+
+		for(var nodeIndex = 0; nodeIndex < group.nodes.length; nodeIndex++){
+			var node = group.nodes[nodeIndex];
+			var text = group.texts[nodeIndex];
+
+			if(translate.node.get(node) == null){
+				translate.node.set(node, {});
+			}
+			translate.node.get(node).attribute = '';
+			translate.node.get(node).originalText = text;
+			translate.node.get(node).whole = true;
+			if(typeof(translate.node.get(node).translateTexts) === 'undefined'){
+				translate.node.get(node).translateTexts = {};
+			}
+			translate.node.get(node).translateTexts[text] = null;
+
+			translate.nodeQueue[uuid]['list'][lang][hash]['nodes'][nodeIndex] = new Array();
+			translate.nodeQueue[uuid]['list'][lang][hash]['nodes'][nodeIndex]['node'] = node;
+			translate.nodeQueue[uuid]['list'][lang][hash]['nodes'][nodeIndex]['attribute'] = '';
+			translate.nodeQueue[uuid]['list'][lang][hash]['nodes'][nodeIndex]['beforeText'] = '';
+			translate.nodeQueue[uuid]['list'][lang][hash]['nodes'][nodeIndex]['afterText'] = '';
+		}
+
+		return translate.nodeQueue[uuid]['list'][lang][hash];
+	},
+
 	//全部翻译，node内容全部翻译，而不是进行语种提取，直接对node本身的全部内容拿出来进行直接全部翻译
 	whole:{
 		isEnableAll:false, //是否开启对整个html页面的整体翻译，也就是整个页面上所有存在的能被翻译的全部会采用整体翻译的方式。默认是 false不开启		
@@ -6405,6 +7875,297 @@ var translate = {
 		class:[],
 		tag:[],
 		id:[],
+
+		/*
+			whole 行内上下文分段翻译的根开关。
+
+			默认关闭：
+			1. 旧用户即使已经使用 translate.whole，也不会自动进入新的分段上下文请求。
+			2. 只有明确调用 translate.whole.context.use() 后，后续 wholeContext 收集才允许生效。
+			3. 这里不直接触发扫描、入队或请求，只作为后续能力的兼容性开关。
+		*/
+		context:{
+			is_use:false,
+
+			// 开启 whole 行内上下文分段翻译能力；只设置开关，不立即扫描或发起请求。
+			use:function(){
+				translate.whole.context.is_use = true;
+			},
+
+			// 判断 whole 行内上下文分段翻译能力是否已启用，供后续扫描、入队、请求逻辑统一使用。
+			isUse:function(){
+				return translate.whole.context.is_use === true;
+			},
+
+			/*
+				只判断当前元素自身是否命中 translate.whole.tag/class/id。
+				不能复用 translate.whole.isWhole()，因为 isWhole() 会向父级追溯；
+				wholeContext 的收集根必须只认当前元素，否则子元素会重复触发收集。
+				这里不接入 translate.whole.isEnableAll，避免全页面级上下文收集过大。
+			*/
+			isRootElement:function(ele){
+				if(!translate.whole.context.isUse()){
+					return false;
+				}
+				if(ele == null || typeof(ele) == 'undefined' || ele.nodeType !== 1){
+					return false;
+				}
+
+				var nodename = translate.element.getNodeName(ele).toLowerCase();
+				if(nodename.length == 0 || nodename === 'html'){
+					return false;
+				}
+
+				if(translate.whole.tag.length > 0 && translate.whole.tag.indexOf(nodename) > -1){
+					return true;
+				}
+
+				if(translate.whole.id.length > 0 && typeof(ele.id) === 'string' && ele.id.length > 0 && translate.whole.id.indexOf(ele.id) > -1){
+					return true;
+				}
+
+				if(translate.whole.class.length > 0 && typeof(ele.className) === 'string'){
+					var className = ele.className.trim();
+					if(className.length > 0){
+						var classNames = className.split(/\s+/);
+						for(var i = 0; i < classNames.length; i++){
+							if(translate.whole.class.indexOf(classNames[i]) > -1){
+								return true;
+							}
+						}
+					}
+				}
+
+				return false;
+			},
+
+			/*
+				判断元素是否应切断 wholeContext 行内文本流。
+
+				这个方法服务于后续的 wholeContext 收集函数：当一个 translate.whole
+				容器中同时存在 TextNode、a、span 等行内节点时，收集函数会尽量把
+				连续的行内文本组成一个上下文翻译组；但遇到 br、块级元素、code、
+				ignore、translate="no" 等边界时，必须结束当前组，避免把不应该共用
+				上下文的文本强行合并。
+
+				示例：
+				<p>
+					Please <a>read the docs</a><br><code>npm install</code> before use.
+				</p>
+
+				后续收集 p 的子节点时：
+				1. "Please " 和 a 中的 "read the docs" 可以归入同一个行内上下文组。
+				2. br 会让本方法返回 true，从而结束当前组。
+				3. code 也会返回 true，代码内容不参与翻译，也不跨 code 合并上下文。
+				4. " before use." 会在边界之后作为新的文本流重新开始判断。
+
+				这里故意只做静态、保守的边界判断，不读取 getComputedStyle()。
+				原因是 DOM 扫描阶段可能会频繁调用本方法，如果读取运行时样式，
+				浏览器可能触发布局计算，增加页面翻译时的性能成本。第一版先用
+				明确的标签、属性、class 和 translate.ignore 规则保证行为可控。
+
+				translate.ignore.isIgnore(ele) 会向父级追溯并执行用户自定义 ignore
+				函数，成本比普通标签和属性判断更高，所以放在最后执行。
+			*/
+			isBreakElement:function(ele){
+				if(ele == null || typeof(ele) == 'undefined' || ele.nodeType !== 1){
+					return true;
+				}
+
+				var nodename = translate.element.getNodeName(ele).toLowerCase();
+				switch(nodename){
+					case 'br':
+					case 'hr':
+					case 'pre':
+					case 'code':
+					case 'script':
+					case 'style':
+					case 'template':
+					case 'noscript':
+					case 'iframe':
+					case 'canvas':
+					case 'svg':
+					case 'math':
+					case 'div':
+					case 'p':
+					case 'section':
+					case 'article':
+					case 'header':
+					case 'footer':
+					case 'main':
+					case 'nav':
+					case 'aside':
+					case 'blockquote':
+					case 'h1':
+					case 'h2':
+					case 'h3':
+					case 'h4':
+					case 'h5':
+					case 'h6':
+					case 'table':
+					case 'thead':
+					case 'tbody':
+					case 'tfoot':
+					case 'tr':
+					case 'td':
+					case 'th':
+					case 'ul':
+					case 'ol':
+					case 'li':
+					case 'dl':
+					case 'dt':
+					case 'dd':
+					case 'figure':
+					case 'figcaption':
+					case 'form':
+					case 'input':
+					case 'textarea':
+					case 'select':
+					case 'option':
+					case 'button':
+						return true;
+				}
+
+				if(ele.hidden === true || (ele.getAttribute && ele.getAttribute('hidden') !== null)){
+					return true;
+				}
+
+				if(ele.getAttribute){
+					var translateAttr = ele.getAttribute('translate');
+					if(typeof(translateAttr) === 'string' && translateAttr.toLowerCase() === 'no'){
+						return true;
+					}
+				}
+
+				if(ele.isContentEditable === true){
+					return true;
+				}
+
+				if(typeof(ele.className) === 'string'){
+					var className = ele.className.trim();
+					if(className.length > 0){
+						var classNames = className.split(/\s+/);
+						for(var i = 0; i < classNames.length; i++){
+							if(classNames[i] === 'notranslate'){
+								return true;
+							}
+						}
+					}
+				}
+
+				if(translate.ignore.isIgnore(ele)){
+					return true;
+				}
+
+				return false;
+			},
+
+			/*
+				收集 wholeContext 根元素内连续的行内 TextNode。
+
+				返回值只是一组临时扫描结果：
+				[
+					{
+						nodes: [textNode1, textNode2],
+						texts: ["Please read ", "the docs"]
+					}
+				]
+
+				这里不标记 TextNode，也不加入 nodeQueue；后续接入入队能力时，
+				再决定哪些 group 需要真正进入翻译队列。这样可以避免当前提交
+				因为半成品逻辑跳过旧翻译流程。
+
+				注意：
+				1. 从 root.childNodes 开始遍历，而不是直接 walk(root)。root 本身
+				   通常是 p、div 等 whole 容器，如果把 root 交给 isBreakElement(root)，
+				   会被块级规则直接切断，导致完全收集不到内容。
+				2. 参与收集的 TextNode 必须先通过 nodeAnalyse.gets(node) 和
+				   translate.ignore.isIgnore(...) 这两层旧流程判断；wholeContext 只改变
+				   上下文组织方式，不新增旧流程不翻译的节点。
+				3. 空白、换行、缩进 TextNode 按旧流程视为空文本，不参与 wholeContext。
+				   如果多个 segment 之间需要空格辅助翻译，应由后端 segment-aware 接口
+				   根据语言和标点在内部处理，前端不在 DOM 结构外主动补空格。
+				4. 只有跨多个有效 TextNode 的文本流才返回 group；单个 TextNode 继续走旧流程。
+			*/
+			collectInlineTextGroups:function(root){
+				var groups = [];
+				if(!translate.whole.context.isRootElement(root)){
+					return groups;
+				}
+
+				var currentGroup = {nodes:[], texts:[]};
+
+				var flushGroup = function(){
+					if(currentGroup.nodes.length > 1){
+						groups.push(currentGroup);
+					}
+					currentGroup = {nodes:[], texts:[]};
+				};
+
+				var appendTextNode = function(node){
+					/*
+						必须复用旧流程的 nodeAnalyse.gets(node)，不能直接读取 node.nodeValue。
+						这样 wholeContext 只改变“多个 TextNode 如何组成上下文”，不改变
+						“哪些 TextNode 有资格参与翻译”的根规则。
+					*/
+					var nodeAnalyChild = translate.element.nodeAnalyse.gets(node);
+					for(var nci = 0; nci < nodeAnalyChild.length; nci++){
+						if(nodeAnalyChild[nci].attribute !== '' || nodeAnalyChild[nci].node !== node){
+							continue;
+						}
+
+						if(translate.ignore.isIgnore(node, {node: nodeAnalyChild[nci].node, attribute: nodeAnalyChild[nci].attribute})){
+							flushGroup();
+							return;
+						}
+
+						currentGroup.nodes.push(nodeAnalyChild[nci].node);
+						currentGroup.texts.push(nodeAnalyChild[nci].text);
+					}
+				};
+
+				var walk = function(node){
+					if(node == null || typeof(node) == 'undefined'){
+						flushGroup();
+						return;
+					}
+
+					if(node.nodeType === 3){
+						appendTextNode(node);
+						return;
+					}
+
+					if(node.nodeType !== 1){
+						flushGroup();
+						return;
+					}
+
+					if(translate.whole.context.isBreakElement(node)){
+						flushGroup();
+						return;
+					}
+
+					var childNodes = node.childNodes;
+					if(childNodes == null || typeof(childNodes) == 'undefined'){
+						return;
+					}
+					for(var i = 0; i < childNodes.length; i++){
+						walk(childNodes[i]);
+					}
+				};
+
+				var childNodes = root.childNodes;
+				if(childNodes == null || typeof(childNodes) == 'undefined'){
+					return groups;
+				}
+				for(var i = 0; i < childNodes.length; i++){
+					walk(childNodes[i]);
+				}
+				flushGroup();
+
+				return groups;
+			}
+		},
 
 		//运行时出现自检并在浏览器控制台提示性文本。 
 		//在执行翻译，也就是 execute() 时，会调用此方法。
@@ -6473,7 +8234,8 @@ var translate = {
 					}
 					//console.log('className:'+typeof(classNames));
 					//console.log(classNames);
-					classNames = classNames.trim().split(' ');
+					// HTML class 按 ASCII 空白分隔，包含制表符、换行等；不把不间断空格等类名字符当成分隔符。
+					classNames = classNames.trim().split(/[\t\n\f\r ]+/);
 					for(var c_index = 0; c_index < classNames.length; c_index++){
 						if(classNames[c_index] != null && classNames[c_index].trim().length > 0){
 							//有效的class name，进行判断
@@ -6635,7 +8397,7 @@ var translate = {
 			设置方式为：  translate.language.translateLanguagesRange = ['chinese_simplified','chinese_traditional']
 		*/
 		translateLanguagesRange: [], 
-		//传入语种。具体可传入哪些参考： http://api.translate.zvo.cn/doc/language.json.html
+		//传入语种。具体可传入哪些参考： http://api-translate.zvo.cn/doc/language.json.html
 		setLocal:function(languageName){
 			//translate.setUseVersion2(); //Set to use v2.x version
 			translate.useVersion = 'v2';
@@ -7626,11 +9388,11 @@ var translate = {
 		//是否包含 罗马尼亚语
 		romanian:function(str) {
 			/*
-				U+00C0–U+00FF：Latin-1 Supplement （包含带变音符号的字母，如 Ă/ă 的部分形式）
+				U+00C0–U+00FF：Latin-1 Supplement，排除 U+00D7（×）和 U+00F7（÷）
 				U+0100–U+017F：Latin Extended-A （包含罗马尼亚语特有字母 Ă/ă、Â/â、Î/î 等）；
 				U+0218–U+021B：Latin Extended-B （包含 Ș/ș 和 Ț/ț，这是罗马尼亚语标志性字母）
 			*/
-		    return /^[\u00C0-\u00FF\u0100-\u017F\u0218-\u021B]$/.test(str);
+		    return /^[\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u00FF\u0100-\u017F\u0218-\u021B]$/.test(str);
 		},
 		//是否包含希腊语
 		greek:function(str){
@@ -7743,6 +9505,16 @@ var translate = {
 				return true
 			}
 
+			/*
+				U+00D7 ×：乘号
+				U+00F7 ÷：除号
+				这两个字符属于数学运算符，不属于罗马尼亚语字母，必须作为特殊字符处理，
+				避免计算表达式被错误加入罗马尼亚语翻译队列。
+			*/
+			if(/.*[\u00D7\u00F7]+.*$/.test(str)){
+				return true;
+			}
+
 			//其它特殊符号
 			if(/.*[\u2000-\u22FF]+.*$/.test(str)){ 
 				return true
@@ -7795,7 +9567,7 @@ var translate = {
 				U+007D } 关 右花括号
 				U+007E ~ 波浪纹
 			*/
-			if(/.*[\u003B\u003B\u003C\u003D\u003E\u003F\u005B\u005C\u005D\u005E\u005F\u0060\u007B\u007C\u007D\u007E]+.*$/.test(str)){
+			if(/.*[\u003A\u003B\u003C\u003D\u003E\u003F\u005B\u005C\u005D\u005E\u005F\u0060\u007B\u007C\u007D\u007E]+.*$/.test(str)){
 				return true;
 			}
 			
@@ -7830,7 +9602,7 @@ var translate = {
             translateResult: 翻译的某个词或句，在翻译之后的文本，翻译结果
             language: 显示的语种，这里是对应的 translateResult 这个文本的语种。 也就是最终替换之后要显示给用户的语种。比如将中文翻译为英文，这里也就是英文。 这里会根据显示的语种不同，来自主决定是否前后加空格进行分割。 另外这里传入的语种也是 translate.js 的语种标识
         	
-        	(注意，如果 translateResult 中发现 translateOriginal 的存在，将不进行任何处理，因为没必要了，还会造成死循环。直接将 text 返回)
+			(注意，如果 translateResult 与 translateOriginal 完全相同，则不进行空格和标点格式化，直接将 text 返回)
 			
 			使用此方法：
 			var text = '你世好word世界';
@@ -8020,6 +9792,11 @@ var translate = {
         	if(text == translateOriginal){
         		return translateResult;
         	}
+
+			// 翻译结果与原文完全相同，不执行额外的空格或标点处理，避免破坏原始文本格式。
+			if(translateOriginal === translateResult){
+				return text;
+			}
         	
         	//console.log('participles ---- 处理');
         	//console.log(participles);
@@ -8152,8 +9929,8 @@ var translate = {
            		let replaceOriginalText = '' + translateOriginal; 
 
 
-           		//根据不同的语种，如果有的语种需要加空格来进行区分单词，那么也要进行空格的判定
-           		if(translate.language.wordBlankConnector(language)){
+                        //只有非空译文才需要按语种补空格和转换相邻标点；空译文直接使用下面已有的替换流程。
+                        if(translateResult !== '' && translate.language.wordBlankConnector(language)){
 	                //let originalIndex = text.indexOf(translateOriginal, currentReplaceEndIndex); //翻译之前，翻译的单词在字符串中的起始坐标（0开始）
 	                let originalIndex = indexArray[i];
 	                //console.log("originalIndex: "+originalIndex);
@@ -8224,7 +10001,9 @@ var translate = {
 	            
 	            let replaceResult  = translate.util.replaceFromIndex(text, replaceIndex, replaceOriginalText, replaceResultText);
 
-	            if(replaceResult.replaceEndIndex < 1){
+	            // 从开头删除原文后，合法的替换结束位置也可能为 0，不能用它判断是否匹配。
+	            // 按照 replaceFromIndex 的查找方式判断未匹配，避免接受其未匹配时的截断结果。
+	            if(text.indexOf(replaceOriginalText, replaceIndex) === -1){
 	            	translate.log('translate.util.findParticiple 中已经发现了，但是实际没有替换，出现异常了！理论上这是不应该出现的。 text:'+text+' , index:'+indexArray[i]+',  translateOriginal:'+translateOriginal);
 	            }else{
 	            	text = replaceResult.text;
@@ -8431,17 +10210,17 @@ var translate = {
 		    const after = text.slice(index);
 		    const originalTextIndex = after.indexOf(originalText);
 		    if(originalTextIndex > -1){
-		    	const replacedAfter = after.replace(originalText, replaceText);
+				const replacedAfter = after.replace(originalText, function(){ return replaceText; });
 		    	return {
 		    		text: before + replacedAfter, 
 		    		replaceEndIndex: index + originalTextIndex + replaceText.length
 		    	}
 		    }else{
-		    	//没有发现可替换的字符，那么就原样返回
+                //没有发现可替换的字符时返回完整原文，不能只返回 index 之前的前缀 before，否则会截断原文。
 		    	//console.log('after:'+after);
 		    	//console.log(text+originalText);
 		    	return {
-		    		text: before, 
+                    text: text,
 		    		replaceEndIndex: 0
 		    	};
 		    }
@@ -8634,7 +10413,7 @@ var translate = {
 			});
 
 			// 定义一个新的对象数组，用来存储排序后的结果
-			var sortedObj = new Array();
+			var sortedObj = {};
 
 			// 遍历排序后的 key 数组，将对应的值复制到新的对象数组中，并删除原来的对象数组中的键值对
 			for (var key of keys) {
@@ -9000,11 +10779,11 @@ var translate = {
 		},
 		/*
 			对输入的文本 text 进行判断，判断它里面是否有url存在。如果有url存在，对其进行截取，将url跟非url进行截取处理。
-			比如传入 “这个示例：https://www.ungm.org/Public/Notice/261001，其他得示例是 http://api.translate.zvo.cn 我呢”
+			比如传入 “这个示例：https://www.ungm.org/Public/Notice/261001，其他得示例是 http://api-translate.zvo.cn 我呢”
 			那么返回的截取结果为：
 			{
 				"https://www.ungm.org/Public/Notice/261001":"1",
-				"http://api.translate.zvo.cn":"1",
+				"http://api-translate.zvo.cn":"1",
 				"，其他得示例是 ":"0",
 				"这个示例：":"0"
 				" 我呢":"0"
@@ -9075,7 +10854,8 @@ var translate = {
 
 		/*js translate.util.compareStringsIgnoringNumbers start*/
 		/*	
-			比较两个字符串，是否除了数字之外，其他的完全一致。
+			比较两个字符串，忽略所有半角数字 0-9 后，其余字符是否按顺序完全一致。
+			数字的数量和位置不参与比较；空格、标点、大小写及全角数字仍参与比较。
 			实测 i5 双核 2.4G ，计算1亿次 - 7s
 
 			["abc123def", "abc456def", true],
@@ -9083,7 +10863,7 @@ var translate = {
 	        ["test123", "test", true],
 	        ["123test", "test", true],
 	        ["abc", "def", false],
-	        ["a1b2c3", "a4b5c", false],
+	        ["a1b2c3", "a4b5c", true],
 	        ["", "", true],
 	        ["123", "456", true],
 	        ["你好123世界", "3你好1世界", true],
@@ -9160,7 +10940,7 @@ var translate = {
 
 					if(serviceName.toLowerCase() == 'giteeai'){
 						//设定翻译接口为GiteeAI的
-						translate.request.api.host=['https://giteeai.zvo.cn/','https://deutsch.enterprise.api.translate.zvo.cn:1000/','https://api.translate.zvo.cn:1000/', 'https://america.api.translate.zvo.cn:1000/'];
+						translate.request.api.host=['https://giteeai.zvo.cn/','https://deutsch.enterprise.api.translate.zvo.cn:1000/','https://api-translate.zvo.cn:1000/', 'https://america.api.translate.zvo.cn:1000/'];
 						return;
 					}
 					if(serviceName.toLowerCase() == 'siliconflow'){
@@ -9326,10 +11106,10 @@ var translate = {
 			/**
 			 * 翻译接口请求的域名主机 host
 			 * 格式注意前面要带上协议如 https:// 域名后要加 /
-			 * v2.8.2 增加数组形态，如 ['https://api.translate.zvo.cn/','xxxxx'] 
+			 * v2.8.2 增加数组形态，如 ['https://api-translate.zvo.cn/','xxxxx']
 			 */
-			//host:'https://api.translate.zvo.cn/',
-			host:['https://api.translate.zvo.cn/','https://america.api.translate.zvo.cn/'],
+			//host:'https://api-translate.zvo.cn/',
+			host:['https://api-translate.zvo.cn/','https://america.api.translate.zvo.cn/'],
 			//host的备用接口，格式同host，可以填写多个，只不过这里是数组格式。只有当主 host 无法连通时，才会采用备host来提供访问。如果为空也就是 [] 则是不采用备方案。
 			//backupHost:['',''],
 			language:'language.json', //获取支持的语种列表接口
@@ -9871,13 +11651,14 @@ var translate = {
 		/*
 			v3.18.35.20250920 增加
 		
-			hosts: 主机域名数组，数组形式，可传入多个主机，传入格式如 ['https://api.translate.zvo.cn/','https://api2.translate.zvo.cn/'] 一定注意最后还有个 /
+			hosts: 主机域名数组，数组形式，可传入多个主机，传入格式如 ['https://api-translate.zvo.cn/','https://api2.translate.zvo.cn/'] 一定注意最后还有个 /
 					其中数组的第一个将被优先使用，第一个是主的，可靠性要更高的
 		*/
 		setHost:function(hosts){
 			translate.service.use('translate.service');
 
-			if (typeof translate.request.api.host == 'string') {
+			// 按本次传入的 hosts 判断类型，避免旧配置为字符串时把新主机数组再次包装。
+			if (typeof hosts == 'string') {
 				//单个，那么赋予数组形式
 				//translate.request.speedDetectionControl.hostQueue = [{"host":translate.request.api.host, time:0 }];
 				translate.request.api.host = [hosts];
@@ -10292,7 +12073,11 @@ var translate = {
 					if (!translate.request.appendParams.hasOwnProperty(apindex)) {
 						continue;
 					}
-					data[apindex] = translate.request.appendParams[apindex];
+					var appendValue = translate.request.appendParams[apindex];
+					if(typeof(appendValue) == 'string' && /[&+]|%(?![0-9a-f]{2})/i.test(appendValue)){
+						translate.log('translate.request.appendParams['+JSON.stringify(apindex)+'] 的值含有未编码的 &、+ 或无效的 % 转义，请用 encodeURIComponent 编码原始值。');
+					}
+					data[apindex] = appendValue;
 				}
 
 				if(typeof(translate.enterprise) != 'undefined'){
@@ -10347,6 +12132,12 @@ var translate = {
 			for(var ahindex in translate.request.appendHeaders){
 				if (!translate.request.appendHeaders.hasOwnProperty(ahindex)) {
 					continue;
+				}
+				var appendHeaderName = ahindex.toLowerCase();
+				for(var requestHeaderIndex in requestHeaders){
+					if(requestHeaderIndex.toLowerCase() === appendHeaderName){
+						delete requestHeaders[requestHeaderIndex];
+					}
 				}
 				requestHeaders[ahindex] = translate.request.appendHeaders[ahindex];
 			}
@@ -10471,13 +12262,15 @@ var translate = {
 		    	}
 				xhr.setRequestHeader(headerIndex,requestHeaders[headerIndex]);
 			}
-			xhr.send(params);
 			//4.请求状态改变事件
 			xhr.onreadystatechange=function(){
 			    if(xhr.readyState==4){
 			    	translate.request.response(xhr); //自定义响应的拦截
 
 			        if(xhr.status==200){
+			            if(typeof func !== 'function'){
+			                return;
+			            }
 			        	//请求正常，响应码 200
 			        	var json = null;
 			        	if(typeof(xhr.responseText) == 'undefined' || xhr.responseText == null){
@@ -10529,6 +12322,7 @@ var translate = {
 			        }
 			    }
 			}
+			xhr.send(params);
 			return xhr;
 		},
 		/*
@@ -10592,15 +12386,13 @@ var translate = {
 					texts = obj;
 				}else if(type == '[object Object]'){
 					//案例三
-					if(typeof(obj.texts) == 'undefined'){
-						translate.log('translate.request.translateText 传入的值类型异常，因为你没有传入 obj.texts 要翻译的具体文本！ 请查阅文档： https://translate.zvo.cn/4077.html');	
-					}
-					if(typeof(obj.texts) == 'string'){
+					texts = obj.texts;
+					if(typeof(texts) == 'string'){
 						//单个字符串
-						texts = [obj.texts];
-					}else{
-						//多个字符串，数组形态
-						texts = obj.texts;
+						texts = [texts];
+					}else if(!Array.isArray(texts)){
+						translate.log('translate.request.translateText 的 obj.texts 必须是字符串或文本数组，请查阅文档： https://translate.zvo.cn/4077.html');
+						return;
 					}
 					if(typeof(obj.from) == 'string' && obj.from.length > 0){
 						from = obj.from;
@@ -10655,7 +12447,8 @@ var translate = {
 
 			//还有需要进行通过API接口进行翻译的文本，需要调用翻译接口
 			if(typeof(translate.request.api.translate) != 'string' || translate.request.api.translate == null || translate.request.api.translate.length < 1){
-				//用户已经设置了不掉翻译接口进行翻译
+				translate.log('[translate.js] 警告：离线词典未命中（目标语种 '+to+'）。请通过 translate.offline.append() 补充以下词条。\n'
+					+ JSON.stringify(Array.from(new Set(apiTranslateText))));
 				return;
 			}
 
@@ -10676,6 +12469,9 @@ var translate = {
 					translate.log('translate text array : '+texts);
 					translate.log('response error info: '+responseData.info);
 					translate.log('=======ERROR END  =======');
+					if(typeof(responseData.result) != 'undefined' && typeof(func) == 'function'){
+						func(responseData);
+					}
 					return;
 				}
 
@@ -10709,6 +12505,9 @@ var translate = {
 			isStart:false,
 			//用户的代码里是否启用了 translate.request.listener.start() ，true：启用
 			use:false, 
+			// request listener 启动后创建的资源，保存引用便于 reset() 释放。
+			intervalId:null,
+			observer:null,
 			minIntervalTime:800, // 两次触发的最小间隔时间，单位是毫秒，这里默认是800毫秒。最小填写时间为 200毫秒
 			lasttime:0,// 最后一次触发执行 translate.execute() 的时间，进行执行的那一刻，而不是执行完。13位时间戳
 			/*
@@ -10773,6 +12572,19 @@ var translate = {
 			start:function(){
 				translate.request.listener.use = true;
 			},
+
+			reset:function(){
+				if(translate.request.listener.intervalId !== null){
+					clearInterval(translate.request.listener.intervalId);
+					translate.request.listener.intervalId = null;
+				}
+				if(translate.request.listener.observer !== null){
+					translate.request.listener.observer.disconnect();
+					translate.request.listener.observer = null;
+				}
+				translate.request.listener.isStart = false;
+				translate.request.listener.executetime = 0;
+			},
 			/*js translate.request.listener.start end*/
 
 			// 当 translate.execute() 触发时，也就是触发了生命周期的 start 时，才会启动这里。这里要在翻译进行后才能触发，不然提前出发会导致跟用户设置的启动时间不相符造成异常
@@ -10790,7 +12602,7 @@ var translate = {
 				}
 
 				//增加一个没100毫秒检查一次执行任务的线程
-				setInterval(function(){
+				translate.request.listener.intervalId = setInterval(function(){
 					var currentTime = Date.now();
 					//console.log(translate.request.listener.executetime)
 					if(translate.request.listener.executetime > 1 && currentTime > translate.request.listener.executetime+translate.request.listener.delayExecuteTime){
@@ -10809,6 +12621,7 @@ var translate = {
 
 				if(typeof(PerformanceObserver) == 'undefined'){
 					translate.log('因浏览器版本较低， translate.request.listener.start() 中 PerformanceObserver 对象不存在，浏览器不支持，所以 translate.request.listener.start() 未生效。');
+					translate.request.listener.reset();
 					return;
 				}
 
@@ -10862,6 +12675,7 @@ var translate = {
 				    	translate.request.listener.addExecute();
 				    }
 				});
+				translate.request.listener.observer = observer;
 
 				//v3.15.14.20250617 增加
 				// 优先使用 entryTypes  兼容 ES5 的写法
@@ -10892,6 +12706,7 @@ var translate = {
 					translate.log("使用 PerformanceObserver type");
 				} catch (e) {
 					translate.log("当前浏览器不支持 PerformanceObserver 的任何参数, translate.request.listener.start() 未启动");
+					translate.request.listener.reset();
 				}
 
 			}
@@ -10971,10 +12786,16 @@ var translate = {
 				});
 			},
 			/*
-				列出针对key进行模糊匹配的所有键值对
+				列出按字符串 key 匹配的键值对，返回 Promise，结果为 [{key, value}, ...]。
+				保留现有匹配规则：将 key 中的 * 转为 .*，再在两端加上 ^ 和 $ 构造 JavaScript 正则。
+				因此 * 表示零个或多个字符，但不跨换行；其他正则字符也保留含义，不会自动转义。
 				使用方式：
 					const users = await translate.storage.IndexedDB.list("*us*r*");
-					其中传入的key可以模糊搜索，其中的 * 标识另个或多个
+					list("user.1") 也能匹配 userX1；list("a[1]") 匹配 a1，而非字面的 a[1]。
+					如果要匹配字面的点，JavaScript 字符串中需转义反斜杠，例如 list("user\\.1")。
+				省略参数、显式传 undefined 或传空字符串时，均只匹配空字符串键，不是列出全部。
+				查询全部普通字符串键时显式传入 "*"；含换行的键仍受上述正则规则限制。
+				非法正则（例如 "["）会使返回的 Promise 以 SyntaxError 拒绝，调用方可用 try/await/catch 处理。
 			*/
 			list: async function (key = '') {
 				if (!this.db) await this.initDB();
@@ -11007,19 +12828,111 @@ var translate = {
 		},
 		/*js translate.storage.IndexedDB end*/
 
-		set:function(key,value){
-			localStorage.setItem(key,value);
+		//浏览器环境下的存储实现
+		browser:{
+			/*
+				当前页面的内存键值存储，独立于 localStorage，不写入浏览器持久存储。
+				数据仅保存在当前 translate 实例中，页面刷新或关闭后丢失，不与其他实例共享。
+				不自动淘汰键，内存占用随当前实例保存的键值增加。
+				key、value 使用 String(...) 转换；对象等结构化数据需调用方先 JSON.stringify。
+				读写均同步执行，set 返回 undefined，get 返回字符串或 null。
+				使用方式：
+					translate.storage.browser.memory.set('key', 'value');
+					var value = translate.storage.browser.memory.get('key');
+				可显式调用，也供 browser.storage 保存读写副本和发生存储异常时回退使用。
+			*/
+			memory:{
+				//Map 保存字符串键值，避免 __proto__ 等键与对象原型发生冲突。
+				_data:new Map(),
+				set:function(key,value){
+					this._data.set(String(key),String(value));
+				},
+				//键不存在返回 null；已存入的空字符串仍返回空字符串。
+				get:function(key){
+					key = String(key);
+					return this._data.has(key) ? this._data.get(key) : null;
+				},
+				//删除内存中的键，无返回值；用于同步持久存储中已删除的值。
+				remove:function(key){
+					this._data.delete(String(key));
+				}
+			},
+			/*
+				基于浏览器 localStorage 的默认存储实现。
+				translate.storage.get/set 是统一入口，默认委托到这里执行读写。
+				正常时数据保存在当前页面所属的同源 localStorage 中，可在刷新后继续读取，
+				与同源网站的其他代码共享存储空间，键名沿用原有规则：
+					to 保存目标语种；hash_<目标语种>_<hash> 保存译文缓存。
+				正常读写同步保留内存副本；首次访问或读写 localStorage 异常后，
+				当前实例的后续读写统一使用内存，不再访问 localStorage，避免读回磁盘旧值。
+				刷新页面后重新尝试 localStorage；回退期间的新值不持久化，
+				也不再同步其他代码对 localStorage 的直接修改。
+				本接口只为经过其读写的键保存副本；未保留副本的磁盘键在回退后返回 null。
+				自定义存储时，可配套覆盖 translate.storage.get 和 translate.storage.set，
+				保持 set 无返回值、get 同步返回字符串或 null 的约定。
+			*/
+			storage:{
+				//仅当前实例有效，首次存储异常后保持内存模式，刷新页面后重置。
+				_memoryOnly:false,
+				//同步写入，返回 undefined。key、value 使用 String(...) 转换为字符串。
+				//保存对象等结构化数据时，由调用方先使用 JSON.stringify 序列化。
+				set:function(key,value){
+					key = String(key);
+					value = String(value);
+					//先保留新值，确保持久写入失败后仍能读取本次设置，而不是磁盘旧值。
+					translate.storage.browser.memory.set(key,value);
+					if(this._memoryOnly){
+						return;
+					}
+					try{
+						localStorage.setItem(key,value);
+					}catch(e){
+						//包含 localStorage 属性访问和 setItem 的异常，不中断后续翻译。
+						this._memoryOnly = true;
+					}
+				},
+				//同步读取，返回字符串；键不存在时返回 null，空字符串仍返回空字符串。
+				//本方法直接返回存储结果，不自动执行 JSON.parse 等反序列化操作。
+				get:function(key){
+					key = String(key);
+					var memory = translate.storage.browser.memory;
+					if(this._memoryOnly){
+						return memory.get(key);
+					}
+					var value;
+					try{
+						//正常时仍以持久存储为准，可以观察其他代码对值的修改和删除。
+						value = localStorage.getItem(key);
+					}catch(e){
+						this._memoryOnly = true;
+						return memory.get(key);
+					}
+					if(value === null){
+						//同步删除副本，避免后续回退时恢复已经删除的旧值。
+						memory.remove(key);
+					}else{
+						memory.set(key,value);
+					}
+					return value;
+				}
+			}
 		},
+		//统一写入入口，默认使用浏览器存储；可按需覆盖为自定义存储。
+		set:function(key,value){
+			translate.storage.browser.storage.set(key,value);
+		},
+		//统一读取入口，自定义时应与上面的 set 配套，保持同步返回。
 		get:function(key){
-			return localStorage.getItem(key);
+			return translate.storage.browser.storage.get(key);
 		}
 
 	},
 	//针对图片进行相关的语种图片替换
 	images:{
+		srcHistory:null,
 		/* 要替换的图片队列，数组形态，其中某个数组的：
 			key："/uploads/allimg/160721/2-160H11URA25-lp.jpg"; //旧图片，也就是原网站本身的图片。也可以绝对路径，会自动匹配 img src 的值，匹配时会进行完全匹配
-			value："https://xxx.com/abc_{language}.jpg" //新图片，要被替换为的新图片。新图片路径需要为绝对路径，能直接访问到的。其中 {language} 会自动替换为当前要显示的语种。比如你要将你中文网站翻译为繁体中文，那这里会自动替换为：https://xxx.com/abc_chinese_traditional.jpg  有关{language}的取值，可查阅 http://api.translate.zvo.cn/doc/language.json.html 其中的语言标识id便是
+			value："https://xxx.com/abc_{language}.jpg" //新图片，要被替换为的新图片。新图片路径需要为绝对路径，能直接访问到的。其中 {language} 会自动替换为当前要显示的语种。比如你要将你中文网站翻译为繁体中文，那这里会自动替换为：https://xxx.com/abc_chinese_traditional.jpg  有关{language}的取值，可查阅 http://api-translate.zvo.cn/doc/language.json.html 其中的语言标识id便是
 		*/
 		queues:[], 
 		
@@ -11034,7 +12947,7 @@ var translate = {
 			
 			参数说明：
 			key  //旧图片，也就是原网站本身的图片。也可以绝对路径，会自动匹配 img src 的值，匹配时会进行完全匹配
-			value //新图片，要被替换为的新图片。新图片路径需要为绝对路径，能直接访问到的。其中 {language} 会自动替换为当前要显示的语种。比如你要将你中文网站翻译为繁体中文，那这里会自动替换为：https://xxx.com/abc_chinese_traditional.jpg  有关{language}的取值，可查阅 http://api.translate.zvo.cn/doc/language.json.html 其中的语言标识id便是
+			value //新图片，要被替换为的新图片。新图片路径需要为绝对路径，能直接访问到的。其中 {language} 会自动替换为当前要显示的语种。比如你要将你中文网站翻译为繁体中文，那这里会自动替换为：https://xxx.com/abc_chinese_traditional.jpg  有关{language}的取值，可查阅 http://api-translate.zvo.cn/doc/language.json.html 其中的语言标识id便是
 		*/
 		add:function(queueArray){
 			/*
@@ -11058,39 +12971,30 @@ var translate = {
 				return;
 			}
 			
-			/*** 寻找img标签中的图片 ***/
+			var srcHistory = translate.images.srcHistory;
+			if(srcHistory === null){
+				srcHistory = translate.images.srcHistory = new WeakMap();
+			}
 			var imgs = document.getElementsByTagName('img');
-			for(var i = 0; i < imgs.length; i ++){
+			for(var i = 0; i < imgs.length; i++){
 				var img = imgs[i];
-				if(typeof(img.src) == 'undefined' || img.src == null || img.src.length == 0){
+				var currentSrc = img.getAttribute('src');
+				var previous = srcHistory.get(img);
+				if(previous && currentSrc !== previous.translatedSrc){
+					srcHistory.delete(img);
+					previous = undefined;
+				}
+				var originalSrc = previous ? previous.originalSrc : currentSrc;
+				var template = translate.images.queues[originalSrc];
+				if(!originalSrc || typeof(template) !== 'string'){
 					continue;
 				}
-				var imgSrc = img.getAttribute('src');  //这样获取到的才是src原始的值，不然 img.src 是拿到一个绝对路径
-
-				for(var key in translate.images.queues){
-					var oldImage = key; //原本的图片src
-					var newImage = translate.images.queues[key]; //新的图片src，要替换为的
-					//console.log('queue : '+oldImage + ' , img.src: '+imgSrc);
-					if(oldImage == imgSrc){
-						//console.log('发现匹配图片:'+imgSrc);
-						/*
-						//判断当前元素是否在ignore忽略的tag、id、class name中
-						if(translate.ignore.isIgnore(node)){
-							console.log('node包含在要忽略的元素中：');
-							console.log(node);
-							continue;
-						}
-						*/
-						
-						//没在忽略元素里，可以替换
-						newImage = newImage.replace(new RegExp('{language}','g'), translate.to);
-						img.src = newImage;
-					}
+				var translatedSrc = template.replace(/{language}/g, translate.to);
+				if(currentSrc !== translatedSrc){
+					srcHistory.set(img, {originalSrc:originalSrc, translatedSrc:translatedSrc});
+					img.setAttribute('src', translatedSrc);
 				}
-				
 			}
-			
-			
 			/********** 还要替换style中的背景图 */
 			// 获取当前网页中所有的元素
 			var elems = document.getElementsByTagName("*");
@@ -11205,13 +13109,36 @@ var translate = {
 		//清除 translate.listener 
 		translate.listener.reset();
 
+		var srcHistory = translate.images.srcHistory;
+		if(srcHistory !== null){
+			var imgs = document.getElementsByTagName('img');
+			for(var i = 0; i < imgs.length; i++){
+				var img = imgs[i];
+				var previous = srcHistory.get(img);
+				if(previous){
+					srcHistory.delete(img);
+					if(img.getAttribute('src') === previous.translatedSrc){
+						img.setAttribute('src', previous.originalSrc);
+					}
+				}
+			}
+		}
+
+		// 先逆序撤销 group 的兄弟调序，再由下方的节点历史还原原文。网页自行更换过的结构保留现状。
+		while(translate.group && translate.group._orderHistory && translate.group._orderHistory.length > 0){
+			var plan = translate.group._orderHistory.pop();
+			if(translate.group._matchesOrder(plan.parent, plan.after)){
+				translate.group._setOrder(plan.parent, plan.before, plan.after[plan.after.length-1].nextSibling);
+			}
+		}
+
 		//translate.temp_listenerStartInterval = undefined; //设置为尚未启动
 		translate.init_first_trigger_execute = undefined; //translate.init 的 execute钩子，设置为未初始化状态
 		
 
 		/** 使用基于 translate.node 的还原 **/
 		for (let key of translate.node.data.keys()) {
-			if (!translate.node.get(key) == null) {
+			if (translate.node.get(key) == null) {
 	    		continue;
 	    	}
 			//for(var attr in translate.node.get(key)){
@@ -11250,6 +13177,7 @@ var translate = {
 		}
 		
 		//清除 translate.nodeQueue 的记录
+		if(translate.group){ translate.group._resetCount++; }
 		translate.nodeQueue = {};
 		
 		//清除 time 的记录
@@ -11326,6 +13254,12 @@ var translate = {
 			}, null);
 		},
 		start:function () {
+			// start() 是公开方法，可能被用户代码直接多次调用。
+			// 已启动时直接返回，避免重复创建 tooltip 节点以及重复绑定 document 事件。
+			if(translate.selectionTranslate.use === true){
+				return;
+			}
+
 			translate.selectionTranslate.use = true;
 
 			//新建一个tooltip元素节点用于显示翻译
@@ -11359,7 +13293,7 @@ var translate = {
 
 			//主节点额外权重降低，更追求响应速度
 			translate.request.speedDetectionControl.hostMasterNodeCutTime = 300; 
-			translate.request.api.host=['https://america-enterprise-api-translate.zvo.cn/','https://beijing.enterprise.api.translate.zvo.cn/','https://deutsch.enterprise.api.translate.zvo.cn/', 'https://america.api.translate.zvo.cn:666/', 'https://api.translate.zvo.cn:666/', 'https://api.translate.zvo.cn:888/'];
+			translate.request.api.host=['https://america-enterprise-api-translate.zvo.cn/','https://beijing.enterprise.api.translate.zvo.cn/','https://deutsch.enterprise.api.translate.zvo.cn/', 'https://america.api.translate.zvo.cn:666/', 'https://api-translate.zvo.cn:666/', 'https://api-translate.zvo.cn:888/'];
 			
 			if(translate.service.name == 'client.edge'){
 				translate.service.name = 'translate.service';
@@ -11526,6 +13460,11 @@ var translate = {
 				
 			*/
 			startUITip:function(config){
+				// 进度提示只需要启用一次，重复调用会重复注册生命周期回调。
+				if(translate.progress.api.use === true){
+					return;
+				}
+
 				translate.progress.api.use = true;
 
 				if(typeof(config) === 'undefined'){
@@ -11559,12 +13498,17 @@ var translate = {
 		        
 
 				if(translate.progress.api.isTip){
+					// 保存每次请求开始时加过提示的元素，避免 Text 移动或移除后清错父元素。
+					// 前后钩子的 data 对象不同，但 nodes 使用同一数组引用，以此关联本次请求。
+					// 两个回调通过闭包共用此记录，不需要新增全局属性。
+					const requestElements = new WeakMap();
 					//translate.listener.execute.renderStartByApi.push(function(uuid, from, to){
 					translate.lifecycle.execute.translateNetworkBefore.push(function(data){
 						var startTime = new Date().getTime();
 
 						//取出当前变动的node，对应的元素
 						var elements = translate.element.nodeToElement(data.nodes);
+						requestElements.set(data.nodes, elements);
 						//console.log(elements)
 				    	
 						//隐藏所有node的文本
@@ -11619,8 +13563,10 @@ var translate = {
 					});
 					
 					translate.lifecycle.execute.translateNetworkAfter.push(function(data){
-						//取出当前变动的node，对应的元素
-						var elements = translate.element.nodeToElement(data.nodes);
+						// 成功或失败都只清理开始时记录的元素，不再按 Text 的当前位置查找。
+						var elements = requestElements.get(data.nodes);
+						// 先删除记录：重复或重入的结束回调将取不到记录，由原清理方法直接跳过。
+						requestElements.delete(data.nodes);
 						translate.progress.api.removeUITipByElements(elements);
 						
 						
@@ -11782,12 +13728,10 @@ var translate = {
 			translate.request.translateText(obj, function (data) {
 				//打印翻译结果
 				//console.log(data);
-				if(typeof(data.result) == 'undefined' || data.result == 0){
-					failureFunction('network connect failure');
-					return;
-				}
-				if(data.result == 0){
-					failureFunction(data.info);
+				if(data.result != 1){
+					if(typeof(failureFunction) == 'function'){
+						failureFunction(data.info || 'network connect failure');
+					}
 					return;
 				}
 
@@ -11796,12 +13740,12 @@ var translate = {
 
 				//判断是否有过分割
 				if(translate.ignore.text.length > 0){ //有过分割，进行合并
-					translatedTexts = new Array();
+					translatedTexts = new Array(texts.length);
 
 					for(var i = 0; i < data.text.length; i++){
 						var originalTextIndex = originalArrayIndexMap[i].index; //最初分割前的原数组下标
-						if(translatedTexts.length < originalTextIndex+1){
-							translatedTexts.push(texts[originalTextIndex]);
+						if(!Object.prototype.hasOwnProperty.call(translatedTexts, originalTextIndex)){
+							translatedTexts[originalTextIndex] = texts[originalTextIndex];
 						}
 						translatedTexts[originalTextIndex] = translate.util.textReplace(translatedTexts[originalTextIndex], originalArrayIndexMap[i].original, data.text[i], data.to);
 					}
@@ -11811,6 +13755,9 @@ var translate = {
 
 				if (translatedTexts && translatedTexts.length === texts.length) {
 					texts.forEach((originalText, index) => {
+						if(!Object.prototype.hasOwnProperty.call(translatedTexts, index)){
+							return;
+						}
 						const translatedText = translatedTexts[index]; // 根据索引获取翻译结果
 						const paths = kvs[originalText]; // 获取该文本的路径数组
 						if (paths && paths.length > 0) {
@@ -11837,6 +13784,10 @@ var translate = {
 		},
 		setValueByPath: function(obj, path, value){
 			const parts = path.replace(/\[(\d+)\]/g, '.$1').split('.');
+			// 根数组的 [下标] 转换后会产生开头空项，仅移除此项，避免先访问不存在的空属性。
+			if (path[0] === '[' && parts[0] === '') {
+				parts.shift();
+			}
 			let current = obj;
 			for (let i = 0; i < parts.length - 1; i++) {
 				current = current[parts[i]];
@@ -11951,7 +13902,7 @@ var translate = {
 			}
 		*/
 		objToString:function(obj, formatSupplementaryCharLength){
-			if(typeof(obj) === 'object'){
+			if(obj != null && typeof(obj) === 'object'){
 				if(typeof(obj.jsObject) === 'object'){
 					//是 2025.10.10 以后的新版本
 				}else{
@@ -12015,8 +13966,8 @@ var translate = {
 			                        if(typeof(obj.functionBodyHandle) === 'function'){
 			                        	body = obj.functionBodyHandle(body);
 			                        }
-			                        // 替换原行中的字符串为函数表达式
-			                        lines[li] = lines[li].replace(`"${valueMatch[1]}"`, `function${name}(${params}){${body}}`);
+			                        // 替换为函数表达式；function 与具名函数名称之间必须保留空格，避免拼成 functionplus。
+			                        lines[li] = lines[li].replace(`"${valueMatch[1]}"`, `function ${name}(${params}){${body}}`);
 			                    }
 			                } catch (e) {
 			                    console.error('转换函数时出错:', e);
@@ -12074,12 +14025,14 @@ var translate = {
 			    const rule = translate.network.rules[i];
 			    
 			    // 检查 URL 是否匹配
-			    if(typeof(rule.url) == 'undefined' && rule.url == ''){
+			    if(typeof(rule.url) == 'undefined' || rule.url == ''){
 			    	translate.log('WARINNG : translate.network.rule find url is null:');
 			    	translate.log(rule);
 			    	continue;
 			    }
 			    //console.log(rule);
+			    // 每个请求独立匹配 URL，避免全局或粘连正则沿用上次 test 留下的匹配位置。
+			    rule.url.lastIndex = 0;
 			    const isUrlMatch = rule.url.test(url);
 			    if(!isUrlMatch){
 			    	continue;
@@ -12169,7 +14122,7 @@ var translate = {
 	        async handleGet(url, rule) {
 	        	//console.log(url);
 	        	//console.log(rule);
-	        	if(typeof(rule.params) == 'undefined' && typeof(rule.params.length) == 'undefined' && rule.params.length < 1){
+				if(!Array.isArray(rule.params) || rule.params.length < 1){
 	        		translate.log('WARINNG: rule not find params , rule : ');
 	        		translate.log(rule);
 	        		rule.params = [];
@@ -13123,6 +15076,11 @@ var translate = {
 			 	}
 		 */
 		webPageLoadTranslateBeforeHiddenText:function(config){
+			// 该能力只需要在页面加载阶段启用一次，重复调用会重复注册生命周期回调。
+			if(translate.visual.webPageLoadTranslateBeforeHiddenText_use === true){
+				return;
+			}
+
 			if(typeof(config) == 'undefined'){
 				config = {};
 			}
@@ -13281,8 +15239,10 @@ var translate = {
 				if(translate.time.execute.isUse){
 					//已经启动过了，不需要再启动了
 					translate.log('translate.time.execute.start() 已经启动过了，不需要再启动了');
+					return;
 				}
 
+				translate.time.execute.isUse = true;
 				translate.time.execute.data.isUse = true;
 
 				//翻译开始
@@ -13434,9 +15394,12 @@ var translate = {
 				如果触发此启用，那么会根据用户切换语言及设置，自动进行判定是否介入
 			*/
 			use:function(){
-				if(translate.faultTolerance.documentCreateTextNode.node == null){
-					translate.faultTolerance.documentCreateTextNode.node = new Map();
+				// use() 只需要注册一次生命周期回调，重复调用会导致同一套容错逻辑重复执行。
+				if(translate.faultTolerance.documentCreateTextNode.node != null){
+					return;
 				}
+				// 文本节点可能被页面动态移除，使用 WeakMap 避免缓存强引用导致节点无法释放。
+				translate.faultTolerance.documentCreateTextNode.node = new WeakMap();
 
 				//当用户点击切换语言时触发
 				translate.lifecycle.changeLanguage.push(function(to){
@@ -13603,7 +15566,11 @@ var translate = {
 	    		continue;
 	    	}
 			var expireTime = translate.nodeQueue[uuid].expireTime;
-			if(expireTime+120 < currentTime){
+			// expireTime 小于 0 表示常驻内存，仅对非负过期时间执行原有回收判断。
+			if(expireTime >= 0 && expireTime+120 < currentTime){
+				// 整页的多段翻译可能耗时超过两分钟。保留本批数据直到最后一个请求完成。
+				var request = translate.request.data[uuid];
+				if(request && request.groupBatch && request.groupBatch.pending > 0){ continue; }
 				nodeQueueDeleteArray.push(uuid);
 			}	
 		}

@@ -25,7 +25,7 @@ translate.nomenclature.append('chinese_simplified', 'english', `
 	爱名网=22.cn
 	易名=ename
 	精选=Featured
-	特惠=Promotion
+	特惠/折扣=Promotion / Discounts
 	友情链接=Links
 	排序方式=Sort by
 	默认排序=Default
@@ -44,10 +44,9 @@ translate.nomenclature.append('chinese_simplified', 'english', `
 	如何购买？=How to purchase?
 	过户需要多久？=How long does transfer take?
 	交易是否安全？=Is the transaction safe?
-	通过邮箱 =Contact us via email 
-	联系我们，告知想购买的域名。您可以附上预算或出价。确认价格后，可选择站内 Push、转移码 (Auth Code) 或第三方平台/担保交易。=and let us know which domain you're interested in. You can provide your budget or make an offer. After confirming the price, you can choose direct push transfer, transfer code (Auth Code), or third-party platform/escrow service.
-	站内 Push (同注册商) 通常几分钟完成。转移码转入其他注册商通常需 5-7 天，取决于目标注册商的处理速度。=Direct push transfer (same registrar) typically completes in minutes. Transfer via Auth Code to another registrar usually takes 5-7 days, depending on the receiving registrar's processing time.
-	妥的。优先采用第三方平台/担保交易 (阿里云 等) 确保安全。支持支付宝、微信或平台指定支付方式。=Absolutely. We prioritize using third-party platforms and escrow services (Aliyun etc.) to ensure safety. We support Alipay, WeChat, and platform-specific payment methods.
+	看中哪个域名，直接发邮件到 iJimday@gmail.com，写明想买的域名，附上预算或出价即可。价格确认后，可选择站内 Push、转移码（Auth Code）或第三方平台担保交易。=Found a domain you like? Email iJimday@gmail.com with the domain name, plus your budget or offer. Once the price is confirmed, you can choose in-registrar push, a transfer code (Auth Code), or third-party escrow.
+	过户快慢取决于方式：同一注册商的站内 Push 通常几分钟完成；用转移码转到其他注册商，一般需要 5-7 天，具体看对方注册商的处理速度。=Speed depends on the method: in-registrar push usually takes just a few minutes, while an Auth Code transfer to another registrar generally takes 5-7 days, depending on the receiving registrar.
+	交易是安全的。建议优先使用第三方平台担保交易（如阿里云），资金先托管、过户完成后再放款，对买卖双方都有保障。支付支持支付宝、微信或平台指定的方式。=Yes. We recommend third-party escrow (e.g. Aliyun): funds are held until the transfer is complete, protecting both sides. We accept Alipay, WeChat Pay, or the platform's own payment method.
 	阿戴主页=JimDay.cn
 	趴菜米市=Pacai Domains Shop
 	小趴菜米市=Little Pacai Domains Shop

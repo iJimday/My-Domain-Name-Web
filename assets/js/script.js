@@ -14,6 +14,7 @@ let currentDomainStatus = '';
 let currentExpiryRange = '';
 let allCards = [];
 let originalOrder = [];
+let sortedOrder = []; // 当前排序后的全部卡片顺序（供分页使用）
 let domainIndex = {}; // 域名搜索索引
 
 // 本地缓存相关
@@ -264,22 +265,82 @@ function initFilterButtons() {
 	});
 }
 
+// translate.js 按需加载：中文用户不再下载 153KB 翻译脚本，切换到英文时才注入
+let translateLoading = null;
+
+function loadTranslate() {
+	if (translateLoading) return translateLoading;
+
+	translateLoading = new Promise((resolve, reject) => {
+		const core = document.createElement('script');
+		core.src = 'assets/js/translate.min.js';
+		core.onload = () => {
+			const conf = document.createElement('script');
+			conf.src = 'assets/js/translate-config.js';
+			conf.onload = () => {
+				try {
+					translate.execute(); //配置就绪后再触发翻译执行
+					resolve();
+				} catch (e) {
+					reject(e);
+				}
+			};
+			conf.onerror = () => reject(new Error('translate-config.js 加载失败'));
+			document.body.appendChild(conf);
+		};
+		core.onerror = () => reject(new Error('translate.min.js 加载失败'));
+		document.body.appendChild(core);
+	}).catch(err => {
+		translateLoading = null; // 失败后允许重试
+		throw err;
+	});
+
+	return translateLoading;
+}
+
 // 语言切换函数
 function changeLanguage(lang) {
-	// 添加过渡动画
-	document.body.classList.add('lang-transition');
-	setTimeout(() => {
-		translate.changeLanguage(lang);
-		// 更新按钮状态
-		updateLanguageButtons(lang);
-		// 更新html的lang属性
-		document.documentElement.lang = lang === 'english' ? 'en' : 'zh-CN';
-		// 保存语言状态到localStorage
-		localStorage.setItem('preferredLanguage', lang);
+	const applyLanguage = function() {
+		// 添加过渡动画
+		document.body.classList.add('lang-transition');
 		setTimeout(() => {
-			document.body.classList.remove('lang-transition');
-		}, 300);
-	}, 150);
+			try {
+				translate.changeLanguage(lang);
+			} catch (e) {
+				console.warn('翻译执行失败:', e);
+			}
+			// 更新按钮状态
+			updateLanguageButtons(lang);
+			// 更新html的lang属性
+			document.documentElement.lang = lang === 'english' ? 'en' : 'zh-CN';
+			// 保存语言状态到localStorage
+			localStorage.setItem('preferredLanguage', lang);
+			setTimeout(() => {
+				document.body.classList.remove('lang-transition');
+			}, 300);
+		}, 150);
+	};
+
+	// 英文需要翻译引擎，首次切换时按需加载
+	if (lang === 'english' && !window.translate) {
+		loadTranslate().then(applyLanguage).catch(err => {
+			console.warn('翻译脚本加载失败:', err);
+			showToast('翻译服务加载失败，请稍后重试');
+			updateLanguageButtons('chinese_simplified');
+			document.documentElement.lang = 'zh-CN';
+		});
+		return;
+	}
+
+	if (window.translate) {
+		// 翻译已加载（例如从英文切回中文）
+		applyLanguage();
+	} else {
+		// 中文且未加载翻译：只更新状态，无需下载脚本
+		updateLanguageButtons(lang);
+		document.documentElement.lang = lang === 'english' ? 'en' : 'zh-CN';
+		localStorage.setItem('preferredLanguage', lang);
+	}
 }
 
 // 更新语言按钮状态
@@ -295,25 +356,37 @@ function updateLanguageButtons(lang) {
 
 // 初始化语言切换按钮
 function initLanguageSwitcher() {
-	// 优先从localStorage获取
-	let currentLang = localStorage.getItem('preferredLanguage');
-	
-	// 如果没有保存的语言，检查URL参数
+	// 依次判定：URL参数 ?lang= > localStorage > <html lang>
+	let currentLang = null;
+
+	// URL参数优先级最高（与 translate.language.setUrlParamControl('lang') 保持一致，分享链接才能生效）
+	const urlLang = getUrlParameter('lang');
+	if (urlLang === 'english' || urlLang === 'en') {
+		currentLang = 'english';
+	} else if (urlLang === 'chinese_simplified' || urlLang === 'zh' || urlLang === 'zh-CN') {
+		currentLang = 'chinese_simplified';
+	}
+
+	// 其次从localStorage获取
 	if (!currentLang) {
-		const urlLang = getUrlParameter('lang');
-		if (urlLang === 'english' || urlLang === 'en') {
-			currentLang = 'english';
-		} else if (urlLang === 'chinese_simplified' || urlLang === 'zh' || urlLang === 'zh-CN') {
-			currentLang = 'chinese_simplified';
-		} else {
-			// 最后检查html的lang属性
-			const htmlLang = document.documentElement.lang;
-			const isEnglish = htmlLang === 'en' || htmlLang === 'en-US';
-			currentLang = isEnglish ? 'english' : 'chinese_simplified';
-		}
+		currentLang = localStorage.getItem('preferredLanguage');
+	}
+
+	// 最后检查html的lang属性
+	if (!currentLang) {
+		const htmlLang = document.documentElement.lang;
+		const isEnglish = htmlLang === 'en' || htmlLang === 'en-US';
+		currentLang = isEnglish ? 'english' : 'chinese_simplified';
 	}
 	
 	updateLanguageButtons(currentLang);
+	// 记录当前生效语种，保证下次不带参数访问时与本次一致
+	localStorage.setItem('preferredLanguage', currentLang);
+
+	// 英文：按需加载翻译脚本并应用；中文：默认就是中文，不加载
+	if (currentLang === 'english') {
+		changeLanguage('english');
+	}
 }
 
 // 渲染在售域名卡片
@@ -332,7 +405,9 @@ function renderDomainCards() {
 		card.setAttribute('data-length', domain.length);
 		card.setAttribute('data-registrar', domain.registrar);
 		card.setAttribute('data-type', domain.type || '');
-		card.setAttribute('data-status', domain.status || '');
+		// 状态支持单值或数组（如 ['featured','negotiable']），统一存成空格分隔的字符串
+		const statusList = Array.isArray(domain.status) ? domain.status : (domain.status ? [domain.status] : []);
+		card.setAttribute('data-status', statusList.join(' '));
 		// 存储域名和标签文本，用于搜索
 		card.setAttribute('data-domain', domain.domain);
 		// 生成标签文本字符串，用于搜索
@@ -390,7 +465,7 @@ function renderDomainCards() {
 function initMeaningTooltips() {
 	document.querySelectorAll('.meaning').forEach(el => {
 		// 检查内容是否超过三行
-		const lineHeight = parseInt(window.getComputedStyle(el).lineHeight);
+		const lineHeight = parseInt(window.getComputedStyle(el).lineHeight, 10) || 24; // line-height:normal 时 parseInt 为 NaN
 		const maxHeight = lineHeight * 3;
 		
 		if (el.scrollHeight > maxHeight) {
@@ -433,8 +508,11 @@ function renderSoldDomains() {
 function initOriginalFunctions() {
 	// 价格格式化：千分位
 	document.querySelectorAll('.price-text').forEach(el => {
-		const price = parseInt(el.textContent);
-		el.textContent = '¥' + price.toLocaleString();
+		const price = parseInt(el.textContent, 10);
+		// 非纯数字价格（如"面议"）保持原文，避免显示成 ¥NaN
+		if (Number.isFinite(price)) {
+			el.textContent = '¥' + price.toLocaleString();
+		}
 	});
 
 	// 到期时间剩余时间计算
@@ -485,6 +563,11 @@ function initOriginalFunctions() {
 	});
 }
 
+// 转义正则元字符：搜索 "."、"("、"*" 等符号时按字面匹配，而不是当作正则表达式
+function escapeRegExp(text) {
+	return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
 // 高亮搜索关键词
 function highlightSearchResults(searchText) {
 	// 先移除所有高亮
@@ -506,7 +589,7 @@ function highlightSearchResults(searchText) {
 		// 高亮域名
 		const domainText = domainEl.textContent;
 		if (domainText.toLowerCase().includes(searchText)) {
-			const highlightedText = domainText.replace(new RegExp(`(${searchText})`, 'gi'), '<span class="highlight">$1</span>');
+			const highlightedText = domainText.replace(new RegExp(`(${escapeRegExp(searchText)})`, 'gi'), '<span class="highlight">$1</span>');
 			domainEl.innerHTML = highlightedText;
 		}
 		
@@ -514,7 +597,7 @@ function highlightSearchResults(searchText) {
 		tagsEl.forEach(tagEl => {
 			const tagText = tagEl.textContent;
 			if (tagText.toLowerCase().includes(searchText)) {
-				tagEl.innerHTML = tagText.replace(new RegExp(`(${searchText})`, 'gi'), '<span class="highlight">$1</span>');
+				tagEl.innerHTML = tagText.replace(new RegExp(`(${escapeRegExp(searchText)})`, 'gi'), '<span class="highlight">$1</span>');
 			}
 		});
 	});
@@ -610,31 +693,31 @@ function initFilterSortFunctions() {
 	// 2. 高级搜索功能
 	// 高级搜索切换
 	advancedSearchBtn.addEventListener('click', function() {
-		advancedSearchOverlay.style.display = 'block';
+		advancedSearchOverlay.classList.add('show');
 	});
 	
 	// 关闭按钮
 	advancedSearchClose.addEventListener('click', function() {
-		advancedSearchOverlay.style.display = 'none';
+		advancedSearchOverlay.classList.remove('show');
 	});
 	
 	// 点击遮罩层关闭
 	advancedSearchOverlay.addEventListener('click', function(e) {
 		if (e.target === this) {
-			this.style.display = 'none';
+			this.classList.remove('show');
 		}
 	});
 	
 	// 应用筛选按钮
 	applyFilterBtn.addEventListener('click', function() {
 		applyAdvancedFilters();
-		advancedSearchOverlay.style.display = 'none';
+		advancedSearchOverlay.classList.remove('show');
 	});
 	
 	// 重置按钮
 	resetFilterBtn.addEventListener('click', function() {
 		resetAdvancedFilters();
-		advancedSearchOverlay.style.display = 'none';
+		advancedSearchOverlay.classList.remove('show');
 	});
 	
 	// 应用高级筛选
@@ -730,8 +813,8 @@ function initFilterSortFunctions() {
 			// 域名类型条件
 			let typeMatch = currentDomainType === '' || type === currentDomainType;
 			
-			// 域名状态条件
-			let statusMatch = currentDomainStatus === '' || status === currentDomainStatus;
+			// 域名状态条件（多状态：命中任意一个即算匹配）
+			let statusMatch = currentDomainStatus === '' || status.split(' ').includes(currentDomainStatus);
 			
 			// 到期时间条件
 			let expiryMatch = currentExpiryRange === '' || isExpiryInRange(expiry, currentExpiryRange);
@@ -802,16 +885,16 @@ function initFilterSortFunctions() {
 	// 4. 排序功能
 	function applySort(sortType) {
 		currentSort = sortType;
-		// 获取当前可见的卡片
-		const visibleCards = allCards.filter(card => card.style.display !== 'none');
+		// 排序基于全部卡片，而不是仅当前页可见的卡片，保证翻页后顺序依旧连续
+		sortedOrder = allCards.slice();
 
 		if (sortType === 'default') {
 			// 恢复原始顺序
-			visibleCards.sort((a, b) => {
+			sortedOrder.sort((a, b) => {
 				return originalOrder.indexOf(a) - originalOrder.indexOf(b);
 			});
 		} else {
-			visibleCards.sort((a, b) => {
+			sortedOrder.sort((a, b) => {
 				const aTitle = a.querySelector('h3').textContent;
 				const bTitle = b.querySelector('h3').textContent;
 				const aPrice = parseInt(a.getAttribute('data-price'));
@@ -833,14 +916,16 @@ function initFilterSortFunctions() {
 			});
 		}
 
-		// 重新追加排序后的卡片
-		visibleCards.forEach(card => {
+		// 按排序结果整体重排 DOM，隐藏的卡片一并重排，翻页时取到的才是正确的一页
+		sortedOrder.forEach(card => {
 			domainCards.appendChild(card);
 		});
 	}
 
 	sortSelect.addEventListener('change', function() {
-		applySort(this.value);
+		currentSort = this.value;
+		// 排序变化后重新走一次筛选+分页，避免"排序只影响当前页"
+		applyFilter(currentFilter, false);
 	});
 
 	// 5. 分页功能 - 添加跳转功能
@@ -860,8 +945,8 @@ function initFilterSortFunctions() {
 		paginationContainer.style.display = 'flex';
 		// 生成分页按钮
 		renderPaginationButtons(totalVisible);
-		// 应用当前页
-		applyPagination(allCards.filter(c => c.style.display !== 'none'));
+		// 应用当前页（使用排序后的顺序，保证每一页内部与页间顺序一致）
+		applyPagination(sortedOrder.filter(c => c.style.display !== 'none'));
 	}
 
 	function renderPaginationButtons(total) {
@@ -1028,6 +1113,13 @@ function initFilterSortFunctions() {
 	setupEmailCopy();
 	// 初始化默认筛选
 	applyFilter('all');
+
+	// 支持 ?search=xxx 直达搜索结果（与结构化数据的 SearchAction 对应）
+	const initialSearch = getUrlParameter('search');
+	if (initialSearch) {
+		searchInput.value = initialSearch;
+		performSearch(searchInput);
+	}
 }
 
 	// 预加载Bing每日背景图，等待DOM加载后再获取元素
@@ -1036,7 +1128,7 @@ function initFilterSortFunctions() {
 		const header = document.getElementById('header');
 		if (!header) return;
 
-		const imageUrl = 'https://bing.img.run/1920x1080.php';
+		const imageUrl = 'https://api.bimg.cc/today?w=1920&h=1080&mkt=zh-CN';
 		const img = new Image();
 		img.onload = function() {
 			header.style.backgroundImage = `url('${imageUrl}')`;

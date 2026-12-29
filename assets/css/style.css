@@ -237,6 +237,14 @@ header p {
 	background-color: rgba(0, 0, 0, 0.5);
 	z-index: 10000;
 	overflow-y: auto;
+	opacity: 0;
+	transition: opacity 0.3s ease;
+	will-change: opacity;
+}
+
+.advanced-search-overlay.show {
+	display: block;
+	opacity: 1;
 }
 
 .advanced-search-modal {
@@ -247,6 +255,13 @@ header p {
 	max-width: 800px;
 	width: 90%;
 	box-sizing: border-box;
+	transform: translateY(-20px);
+	transition: transform 0.3s ease;
+	will-change: transform;
+}
+
+.advanced-search-overlay.show .advanced-search-modal {
+	transform: translateY(0);
 }
 
 .advanced-search-header {
